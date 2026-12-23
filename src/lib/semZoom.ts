@@ -2,7 +2,7 @@
  * Impede zooms acidentais:
  * - pinça no iPhone/iPad (eventos gesture* do Safari);
  * - pinça no trackpad do computador (chega como roda do mouse com Ctrl);
- * - roda do mouse alterando sem querer o valor de um campo numérico (KM).
+ * - roda do mouse alterando sem querer o valor de um campo numérico.
  * O toque duplo é tratado no CSS (touch-action: manipulation).
  */
 export function bloquearZoomAcidental() {

@@ -27,7 +27,7 @@ export function Splash({ pronto }: { pronto: boolean }) {
   return (
     <div
       role="status"
-      aria-label="Carregando a gestão de frota"
+      aria-label="Carregando as reservas"
       className={`fixed inset-0 z-[100] flex flex-col items-center justify-center bg-white px-6 transition-opacity duration-500 ${
         saindo ? 'pointer-events-none opacity-0' : 'opacity-100'
       }`}
@@ -48,7 +48,7 @@ export function Splash({ pronto }: { pronto: boolean }) {
 
       <div className={`relative flex flex-col items-center transition-transform duration-500 ${saindo ? 'scale-[1.04]' : ''}`}>
         <img src={logo} alt="Sicoob Centro" className="w-[min(300px,70vw)] animate-revelar" />
-        <p className="eyebrow mt-6 animate-subir [animation-delay:.6s]">Gestão de Frota</p>
+        <p className="eyebrow mt-6 animate-subir [animation-delay:.6s]">Reserva de veículos</p>
 
         <div className="mt-8 w-[min(260px,64vw)] animate-subir [animation-delay:.75s]">
           <div className="relative h-2 overflow-hidden rounded-full bg-nevoa-100">
@@ -60,7 +60,7 @@ export function Splash({ pronto }: { pronto: boolean }) {
             <div className="faixa-estrada absolute inset-0 animate-estrada opacity-60" />
           </div>
           <p className="mt-3 text-center text-xs text-nevoa-500">
-            {tempoMinimo && !pronto ? 'Sincronizando reservas…' : 'Preparando a frota…'}
+            {tempoMinimo && !pronto ? 'Sincronizando reservas…' : 'Abrindo as reservas…'}
           </p>
         </div>
       </div>

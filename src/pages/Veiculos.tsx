@@ -6,7 +6,6 @@ import { useAgora } from '../lib/agora';
 import { useConfirmar } from '../components/Confirmar';
 import { mensagemErro, PlacaDuplicadaError } from '../lib/backend';
 import { useData } from '../lib/DataContext';
-import { fmtKm } from '../lib/format';
 import { useToast } from '../lib/toast';
 import type { Veiculo } from '../lib/types';
 
@@ -87,7 +86,6 @@ export default function Veiculos() {
                     <p className="truncate font-display font-semibold text-nevoa-900">{[v.marca, v.modelo].filter(Boolean).join(' ')}</p>
                     <p className="text-xs text-nevoa-500">{v.ano ?? 'Ano não informado'}</p>
                     <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                      <span className="num whitespace-nowrap rounded-md bg-sicoob-noite px-2 py-1 font-mono text-xs font-semibold text-white">{fmtKm(v.km_atual)}</span>
                       {!v.ativo ? (
                         <span className="text-xs font-semibold text-nevoa-500">Inativo</span>
                       ) : emUsoAgora ? (
@@ -138,31 +136,27 @@ export default function Veiculos() {
 
 function FormVeiculo({ veiculo, corSugerida, onSalvo, onCancelar }: { veiculo?: Veiculo; corSugerida: string; onSalvo: () => void; onCancelar: () => void }) {
   const toast = useToast();
-  const { backend } = useData();
+  const { backend, reservas } = useData();
   const [placa, setPlaca] = useState(veiculo?.placa ?? '');
   const [modelo, setModelo] = useState(veiculo?.modelo ?? '');
   const [marca, setMarca] = useState(veiculo?.marca ?? '');
   const [ano, setAno] = useState(veiculo?.ano ? String(veiculo.ano) : '');
-  const [km, setKm] = useState(veiculo ? String(veiculo.km_atual) : '');
   const [cor, setCor] = useState(veiculo?.cor ?? corSugerida);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+
+  // Trocar a placa muda o carro em todas as reservas antigas dele.
+  const trocouPlaca = veiculo && placa.trim().toUpperCase() !== veiculo.placa.toUpperCase() && reservas.some((r) => r.veiculo_id === veiculo.id);
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
     setSalvando(true);
     setErro(null);
-    const kmNum = Number(km.replace(',', '.'));
-    if (km.trim() === '' || !Number.isFinite(kmNum) || kmNum < 0) {
-      setSalvando(false);
-      return setErro('Informe o KM atual do veículo.');
-    }
     const linha = {
       placa: placa.trim().toUpperCase(),
       modelo: modelo.trim(),
       marca: marca.trim() || null,
       ano: ano ? Number(ano) : null,
-      km_atual: kmNum,
       cor,
     };
     try {
@@ -195,14 +189,12 @@ function FormVeiculo({ veiculo, corSugerida, onSalvo, onCancelar }: { veiculo?: 
           <label className="rotulo" htmlFor="modelo">Modelo *</label>
           <input id="modelo" className="campo" required placeholder="Ex.: Strada" value={modelo} onChange={(e) => setModelo(e.target.value)} />
         </div>
-        <div className="col-span-2">
-          <label className="rotulo" htmlFor="km">KM atual do veículo *</label>
-          <input id="km" type="number" inputMode="decimal" step="0.1" min={0} required placeholder="Ex.: 15230" className="campo font-mono" value={km} onChange={(e) => setKm(e.target.value)} />
-          <p className="mt-1 text-xs text-nevoa-500">
-            Leia no painel do veículo. Serve de base para o KM inicial da próxima conclusão e é atualizado sozinho a cada reserva concluída.
-          </p>
-        </div>
       </div>
+      {trocouPlaca && (
+        <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          As reservas antigas deste veículo vão aparecer com a nova placa. Se o carro foi trocado por outro, volte, desative este e cadastre o novo.
+        </p>
+      )}
       <div>
         <span className="rotulo">Cor no calendário</span>
         <div className="flex flex-wrap gap-2">

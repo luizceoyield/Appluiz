@@ -11,7 +11,7 @@ import { useReservaAcoes } from '../components/ReservaAcoes';
 import { StatusBadge } from '../components/StatusBadge';
 import { chaveMes, useAgora } from '../lib/agora';
 import { useData } from '../lib/DataContext';
-import { fmtPeriodo } from '../lib/format';
+import { fmtPeriodo, nomeVeiculo } from '../lib/format';
 
 const dataLonga = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
 const maiuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -45,7 +45,7 @@ export default function Calendario() {
         const m = motoristaPorId.get(r.motorista_id);
         return {
           id: r.id,
-          title: `${v?.placa ?? 'Veículo'} · ${m?.nome ?? ''}`,
+          title: `${nomeVeiculo(v)} · ${v?.placa ?? ''} · ${m?.nome ?? ''}`,
           start: r.inicio,
           end: r.fim,
           backgroundColor: v?.cor ?? '#003641',
@@ -53,7 +53,7 @@ export default function Calendario() {
           textColor: '#ffffff',
           display: 'block',
           classNames: r.status === 'cancelada' ? ['fc-event-cancelada'] : [],
-          extendedProps: { placa: v?.placa, motorista: m?.nome },
+          extendedProps: { carro: v?.modelo, placa: v?.placa, motorista: m?.nome },
         };
       }),
     [visiveis, veiculoPorId, motoristaPorId],
@@ -94,9 +94,9 @@ export default function Calendario() {
               key={v.id}
               onClick={() => setFiltro(filtro === v.id ? '' : v.id)}
               className={filtro === v.id ? 'chip-ativo' : 'chip-inativo'}
-              title={v.modelo}
+              title={v.placa}
             >
-              <span className="h-2.5 w-2.5 rounded-full" style={{ background: v.cor }} /> {v.placa}
+              <span className="h-2.5 w-2.5 rounded-full" style={{ background: v.cor }} /> {v.modelo} <span className="font-mono font-medium opacity-70">{v.placa}</span>
             </button>
           ))}
         </div>
@@ -163,14 +163,15 @@ export default function Calendario() {
                           <Placa placa={v?.placa} tamanho="sm" />
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-semibold text-nevoa-800">
-                              {motoristaPorId.get(r.motorista_id)?.nome}
+                              {nomeVeiculo(v)}
                             </p>
-                            <p className="truncate text-xs text-nevoa-500">
+                            <p className="truncate text-xs font-medium text-nevoa-700">{motoristaPorId.get(r.motorista_id)?.nome}</p>
+                            <p className="text-xs text-nevoa-600 [overflow-wrap:anywhere]">
                               {fmtPeriodo(r.inicio, r.fim)}
                               {r.destino ? ` · ${r.destino}` : ''}
                             </p>
+                            <div className="mt-1.5"><StatusBadge reserva={r} /></div>
                           </div>
-                          <StatusBadge reserva={r} />
                           <ChevronRight className="h-4 w-4 shrink-0 text-nevoa-400" />
                         </button>
                       </li>
@@ -183,7 +184,7 @@ export default function Calendario() {
             {doDia.length > 0 && veiculosAtivos.length > 0 && (
               <p className="text-sm text-nevoa-600">
                 <span className="font-medium">Livres o dia todo:</span>{' '}
-                {livres.length ? livres.map((v) => v.placa).join(', ') : 'nenhum veículo'}
+                {livres.length ? livres.map((v) => `${nomeVeiculo(v)} (${v.placa})`).join(', ') : 'nenhum veículo'}
               </p>
             )}
 
@@ -209,12 +210,17 @@ export default function Calendario() {
 }
 
 function renderEvento(arg: EventContentArg) {
-  const { placa, motorista } = arg.event.extendedProps as { placa?: string; motorista?: string };
+  const { carro, placa, motorista } = arg.event.extendedProps as { carro?: string; placa?: string; motorista?: string };
   return (
     <div className="overflow-hidden leading-tight">
-      <span className="mr-1 hidden opacity-90 sm:inline">{arg.timeText}</span>
-      <strong>{placa}</strong>
-      <span className="hidden opacity-90 lg:inline"> · {motorista}</span>
+      <p className="truncate font-bold">
+        <span className="mr-1 hidden font-medium lg:inline">{arg.timeText}</span>
+        {carro ?? 'Veículo'}
+      </p>
+      <p className="truncate opacity-90">
+        {placa}
+        <span className="hidden lg:inline"> · {motorista}</span>
+      </p>
     </div>
   );
 }

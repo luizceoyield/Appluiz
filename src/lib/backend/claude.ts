@@ -80,7 +80,6 @@ function paraVeiculo(d: DocSnap): Veiculo {
     marca: (x.marca as string) ?? null,
     ano: num(x.ano),
     cor: String(x.cor ?? '#00AE9D'),
-    km_atual: Number(x.km_atual ?? 0),
     ativo: x.ativo !== false,
     criado_em: String(x.criado_em ?? ''),
   };
@@ -100,17 +99,12 @@ function paraMotorista(d: DocSnap): Motorista {
 
 function paraReserva(d: DocSnap): Reserva {
   const x = d.data() ?? {};
-  const kmIni = num(x.km_inicial);
-  const kmFim = num(x.km_final);
   return {
     id: d.id,
     veiculo_id: String(x.veiculo_id ?? ''),
     motorista_id: String(x.motorista_id ?? ''),
     inicio: String(x.inicio ?? ''),
     fim: String(x.fim ?? ''),
-    km_inicial: kmIni,
-    km_final: kmFim,
-    km_rodados: kmFim === null || kmIni === null ? null : Math.round((kmFim - kmIni) * 10) / 10,
     destino: (x.destino as string) ?? null,
     finalidade: (x.finalidade as string) ?? null,
     status: (x.status as Reserva['status']) ?? 'agendada',
@@ -196,22 +190,10 @@ export function criarBackendClaude(db: DB): Backend {
 
       const campos = { ...dados, inicio: dados.inicio.toISOString(), fim: dados.fim.toISOString() };
       if (id) await alterar('reservas', id, 'editado', campos);
-      else await criar('reservas', { ...campos, status: 'agendada', km_inicial: null, km_final: null, concluida_em: null, cancelada_em: null });
+      else await criar('reservas', { ...campos, status: 'agendada', concluida_em: null, cancelada_em: null });
     },
 
-    async concluirReserva(id, kmInicial, kmFinal) {
-      if (!(kmInicial >= 0) || !(kmFinal >= kmInicial)) throw new Error('O KM final não pode ser menor que o KM inicial.');
-      const r = estado.reservas.find((x) => x.id === id);
-      await alterar('reservas', id, 'concluido', {
-        status: 'concluida',
-        km_inicial: kmInicial,
-        km_final: kmFinal,
-        concluida_em: agora(),
-      });
-      // Atualiza o hodômetro do veículo (nunca para trás).
-      const v = r && estado.veiculos.find((x) => x.id === r.veiculo_id);
-      if (v && kmFinal > v.km_atual) await alterar('veiculos', v.id, 'hodometro', { km_atual: kmFinal });
-    },
+    concluirReserva: (id) => alterar('reservas', id, 'concluido', { status: 'concluida', concluida_em: agora() }),
 
     cancelarReserva: (id) => alterar('reservas', id, 'cancelado', { status: 'cancelada', cancelada_em: agora() }),
 

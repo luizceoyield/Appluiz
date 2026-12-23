@@ -1,29 +1,18 @@
-# Gestão de Frota e Reservas Antecipadas — Sicoob Centro
+# Reserva de Veículos — Sicoob Centro
 
-Aplicação web para reservar veículos da frota com **bloqueio real de conflito de horário**,
-calendário em tempo real, cadastros de veículos e motoristas e dashboard de uso.
+App para reservar os carros da frota, com **bloqueio real de conflito de horário** e calendário em tempo real.
 
-Stack: React + Vite + TypeScript + Tailwind · FullCalendar · Recharts · Supabase (PostgreSQL).
+Stack: React + Vite + TypeScript + Tailwind · FullCalendar · Recharts · Supabase (PostgreSQL + login).
 
 ## Funcionalidades
 
-- **Reserva / Registro de saída**: veículo, motorista, data e hora de início e fim, destino e
-  finalidade. Não pede KM: a quilometragem é informada só na conclusão.
-- **Prevenção de double-booking**: se `início < fim_existente E fim > início_existente` para o
-  mesmo veículo, o app mostra **"Veículo Ocupado neste Horário"** e não grava.
-  A regra também está no banco (constraint `EXCLUDE`), então nem duas pessoas salvando
-  ao mesmo tempo conseguem gravar reservas sobrepostas.
-- **Conclusão da reserva**: o app pede o **KM inicial** (já sugerido com o último KM registrado do
-  veículo) e o **KM final**, e calcula `KM rodados = KM final − KM inicial`. O KM do veículo é
-  atualizado e vira a base da próxima conclusão.
-- **Calendário mensal**, com cada veículo em uma cor (placa visível no dia). Ao clicar em um dia,
-  o app mostra se há reservas naquele dia (e quais veículos estão livres).
-  Tem filtro por veículo e atualização em tempo real.
-- **Dashboard**: saídas no mês, KM rodados no mês, veículos disponíveis agora, reservas aguardando
-  KM final, gráfico de horários de pico, gráfico de KM rodados por veículo e próximas saídas.
-- **Cadastros** de veículos (placa, marca, modelo, ano, **KM atual obrigatório**, cor no calendário) e
-  motoristas (nome, **cargo**, telefone).
-- Sem login. Layout responsivo (celular com navegação inferior; desktop com menu lateral).
+- **Nova reserva**: primeiro o período; o app mostra quais carros estão livres ou ocupados.
+- **Sem double-booking**: conferido na tela, de novo ao salvar e, por último, no banco (constraint `EXCLUDE`).
+- **Calendário mensal** com o nome do carro e a placa; o clique no dia mostra reservas e carros livres.
+- **Conclusão** com um toque. **Não há controle de KM**: as colunas antigas continuam no banco e no backup, mas o app não as usa.
+- **Login** por e-mail e senha. "Sair da conta" fica só na aba Motoristas e pede confirmação.
+- **Novidades**: tutorial exibido uma única vez por conta (`src/components/Novidades.tsx`; troque `VERSAO` para exibir outro).
+- Pode ser instalado na tela inicial do celular.
 
 ## Proteção contra perda de dados
 
@@ -32,7 +21,7 @@ Stack: React + Vite + TypeScript + Tailwind · FullCalendar · Recharts · Supab
 | Banco relacional (Supabase/PostgreSQL) | Todos os dados ficam no servidor, nada fica só no navegador. |
 | Exclusão bloqueada | `DELETE` e `TRUNCATE` são recusados por trigger em todas as tabelas (inclusive para administradores) e o app não tem permissão de exclusão. "Excluir" = **desativar**; reservas são **canceladas**. |
 | Auditoria | Toda inclusão e alteração é copiada (valores antigos e novos) para a tabela `auditoria`, que não pode ser alterada nem apagada. |
-| Integridade | Chaves estrangeiras `ON DELETE RESTRICT`, KM final ≥ KM inicial, fim > início, placa única. |
+| Integridade | Chaves estrangeiras `ON DELETE RESTRICT`, fim > início, placa única. |
 | Backup manual | Botão **Exportar backup** baixa um JSON com todas as tabelas. |
 | Backup do Supabase | **Recomendado:** ative *Point-in-Time Recovery* em *Project Settings → Add-ons* (plano Pro) para restaurar o banco em qualquer momento. |
 
@@ -53,10 +42,9 @@ Nessa versão:
   banco antes de gravar, então duas pessoas não conseguem reservar o mesmo horário ao mesmo tempo;
 - o botão **Exportar backup** baixa um JSON com todos os dados.
 
-## Link público (GitHub Pages + Supabase), sem login
+## Link público (GitHub Pages + Supabase)
 
-O site fica em **https://luizceoyield.github.io/Appluiz/** e qualquer pessoa com o link usa sem entrar
-em conta nenhuma. Publicação automática pelo workflow `.github/workflows/publicar-site.yml`.
+O site fica em **https://luizceoyield.github.io/Appluiz/** e o acesso é por e-mail e senha. Publicação automática pelo workflow `.github/workflows/publicar-site.yml`.
 
 1. Crie o projeto no Supabase e rode os arquivos de `supabase/migrations/` em ordem (passos abaixo).
 2. No GitHub: **Settings → Secrets and variables → Actions → New repository secret** e crie
@@ -79,6 +67,10 @@ em conta nenhuma. Publicação automática pelo workflow `.github/workflows/publ
 5. Para publicar: `npm run build` e hospede a pasta `dist/` (Vercel, Netlify ou Lovable).
    Configure as mesmas duas variáveis de ambiente na hospedagem.
 
-> **Atenção:** como o sistema não tem login, qualquer pessoa com o link pode criar e alterar
-> reservas. Nada pode ser apagado e tudo fica na auditoria, mas compartilhe o link apenas
-> internamente.
+## Publicação na Vercel
+
+O projeto `frota-sicoob` recebe a pasta `dist/` pronta (não está ligado ao GitHub).
+Publique sempre uma prévia antes de promover para produção.
+
+> **Atenção:** as políticas da primeira migração liberam acesso sem login. Em uma instalação nova,
+> restrinja-as a `authenticated`. Nunca coloque backups neste repositório: ele é público.

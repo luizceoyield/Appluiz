@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipProps } from 'recharts';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Car, ChevronLeft, ChevronRight, Flag, Plus, Users } from 'lucide-react';
-import { Odometro } from '../components/Odometro';
+import { ArrowRight, Car, ChevronLeft, ChevronRight, Flag, Users } from 'lucide-react';
 import { Placa } from '../components/Placa';
 import { useReservaAcoes } from '../components/ReservaAcoes';
-import { aguardandoKm, emUso, StatusBadge } from '../components/StatusBadge';
+import { aguardandoConclusao, emUso, StatusBadge } from '../components/StatusBadge';
 import { chaveMes, useAgora } from '../lib/agora';
 import { useData } from '../lib/DataContext';
-import { fmtHora, fmtKm, fmtPeriodo, isoDiaLocal } from '../lib/format';
+import { fmtHora, fmtPeriodo, isoDiaLocal, nomeVeiculo } from '../lib/format';
 import type { Reserva, Veiculo } from '../lib/types';
 
 const nomeMes = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' });
@@ -34,7 +33,6 @@ function duracao(ms: number) {
 
 type EstadoVeiculo =
   | { tipo: 'uso'; reserva: Reserva; progresso: number; resta: number }
-  | { tipo: 'pendente'; reserva: Reserva }
   | { tipo: 'livre'; proxima?: Reserva };
 
 export default function Dashboard() {
@@ -69,8 +67,6 @@ export default function Dashboard() {
           estado: { tipo: 'uso', reserva: atual, progresso: (agora.getTime() - ini) / (fim - ini), resta: fim - agora.getTime() },
         };
       }
-      const pendente = doVeiculo.find((r) => aguardandoKm(r, agora));
-      if (pendente) return { veiculo: v, estado: { tipo: 'pendente', reserva: pendente } };
       const proxima = doVeiculo.filter((r) => new Date(r.inicio) > agora).sort((a, b) => a.inicio.localeCompare(b.inicio))[0];
       return { veiculo: v, estado: { tipo: 'livre', proxima } };
     });
@@ -80,7 +76,6 @@ export default function Dashboard() {
     const fim = new Date(mes.getFullYear(), mes.getMonth() + 1, 1);
     const doMes = reservas.filter((r) => r.status !== 'cancelada' && new Date(r.inicio) >= mes && new Date(r.inicio) < fim);
     const concluidas = doMes.filter((r) => r.status === 'concluida');
-    const kmTotal = concluidas.reduce((s, r) => s + Number(r.km_rodados ?? 0), 0);
 
     const porHora = Array.from({ length: 24 }, (_, h) => ({ hora: `${String(h).padStart(2, '0')}h`, saidas: 0 }));
     doMes.forEach((r) => porHora[new Date(r.inicio).getHours()].saidas++);
@@ -90,23 +85,18 @@ export default function Dashboard() {
     const pico = Math.max(0, ...porHora.map((p) => p.saidas));
     const horaPico = pico ? porHora.findIndex((p) => p.saidas === pico) : -1;
 
-    const kmPorVeiculo = veiculos
-      .map((v) => ({
-        placa: v.placa,
-        cor: v.cor,
-        km: concluidas.filter((r) => r.veiculo_id === v.id).reduce((s, r) => s + Number(r.km_rodados ?? 0), 0),
-      }))
-      .filter((v) => v.km > 0)
-      .sort((a, b) => b.km - a.km);
+    const porVeiculo = veiculos
+      .map((v) => ({ id: v.id, nome: v.modelo, placa: v.placa, cor: v.cor, total: doMes.filter((r) => r.veiculo_id === v.id).length }))
+      .filter((v) => v.total > 0)
+      .sort((a, b) => b.total - a.total);
 
     return {
       saidas: doMes.length,
-      kmTotal,
       concluidas: concluidas.length,
       porHora: porHora.slice(primeira, ultima + 1),
       pico,
       horaPico,
-      kmPorVeiculo,
+      porVeiculo,
     };
   }, [reservas, veiculos, mes]);
 
@@ -119,7 +109,7 @@ export default function Dashboard() {
     [reservas, agora],
   );
   const pendentes = useMemo(
-    () => reservas.filter((r) => aguardandoKm(r, agora)).sort((a, b) => a.fim.localeCompare(b.fim)),
+    () => reservas.filter((r) => aguardandoConclusao(r, agora)).sort((a, b) => a.fim.localeCompare(b.fim)),
     [reservas, agora],
   );
 
@@ -139,7 +129,7 @@ export default function Dashboard() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="eyebrow">Visão geral</p>
-          <h1 className="titulo-pagina">Painel da frota</h1>
+          <h1 className="titulo-pagina">Reservas de veículos</h1>
         </div>
         <div className="flex items-center gap-2 self-start sm:self-auto">
           {!seguindoAtual && (
@@ -176,7 +166,7 @@ export default function Dashboard() {
           <p className="eyebrow text-sicoob-lima">Primeiros passos</p>
           <h2 className="mt-1 text-xl font-semibold">Monte a sua frota</h2>
           <p className="mt-1 max-w-xl text-sm text-white/75">
-            Cadastre os veículos e os motoristas. Depois disso, use <strong className="text-white">Nova reserva</strong> para agendar as saídas.
+            Cadastre os veículos e os motoristas. Depois disso, use <strong className="text-white">Nova reserva</strong> para agendar.
           </p>
           <div className="relative mt-4 flex flex-wrap gap-2">
             {veiculos.length === 0 && (
@@ -211,7 +201,7 @@ export default function Dashboard() {
                     <span
                       key={veiculo.id}
                       className={`flex-1 transition-colors duration-500 ${
-                        estado.tipo === 'livre' ? 'bg-sicoob-verde' : estado.tipo === 'uso' ? 'bg-sicoob-turquesa' : 'bg-amber-400'
+                        estado.tipo === 'livre' ? 'bg-sicoob-verde' : 'bg-sicoob-turquesa'
                       }`}
                     />
                   ))}
@@ -227,35 +217,28 @@ export default function Dashboard() {
               {frota.map(({ veiculo, estado }) => (
                 <li key={veiculo.id} className="min-w-0">
                   <button
-                    onClick={() =>
-                      estado.tipo === 'livre'
-                        ? novaReserva({ veiculoId: veiculo.id })
-                        : estado.tipo === 'pendente' && !somenteLeitura
-                          ? concluir(estado.reserva)
-                          : detalhar(estado.reserva)
-                    }
+                    onClick={() => (estado.tipo === 'livre' ? novaReserva({ veiculoId: veiculo.id }) : detalhar(estado.reserva))}
                     className="group w-full rounded-xl border border-nevoa-200/80 bg-nevoa-50/60 p-3 text-left transition hover:border-sicoob-turquesa/50 hover:bg-white hover:shadow-cartao"
                   >
-                    <div className="flex items-center gap-3">
-                      <Placa placa={veiculo.placa} />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold text-nevoa-900">{veiculo.modelo}</p>
-                        <p className="truncate text-xs text-nevoa-500">
-                          {estado.tipo === 'livre'
-                            ? estado.proxima
-                              ? `Próxima saída: ${rotuloDia(estado.proxima.inicio, agora).toLowerCase()} às ${fmtHora(estado.proxima.inicio)}`
-                              : 'Sem saídas agendadas'
-                            : motoristaPorId.get(estado.reserva.motorista_id)?.nome}
-                        </p>
-                      </div>
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="min-w-0 truncate font-display text-sm font-semibold text-sicoob-escuro">{nomeVeiculo(veiculo)}</p>
                       {estado.tipo === 'livre' ? (
-                        <span className="flex items-center gap-1 text-[11px] font-semibold text-[#4d7a0c]">
+                        <span className="flex shrink-0 items-center gap-1 text-[11px] font-semibold text-[#4d7a0c]">
                           <span className="h-1.5 w-1.5 rounded-full bg-sicoob-verde" /> Livre
-                          {!somenteLeitura && <Plus className="h-3.5 w-3.5 opacity-0 transition group-hover:opacity-100" />}
                         </span>
                       ) : (
                         <StatusBadge reserva={estado.reserva} />
                       )}
+                    </div>
+                    <div className="mt-2 flex items-center gap-3">
+                      <Placa placa={veiculo.placa} />
+                      <p className="min-w-0 text-xs text-nevoa-600">
+                        {estado.tipo === 'livre'
+                          ? estado.proxima
+                            ? `Próxima reserva: ${rotuloDia(estado.proxima.inicio, agora).toLowerCase()} às ${fmtHora(estado.proxima.inicio)}`
+                            : 'Sem reservas agendadas'
+                          : motoristaPorId.get(estado.reserva.motorista_id)?.nome}
+                      </p>
                     </div>
                     {estado.tipo === 'uso' && (
                       <div className="mt-3">
@@ -267,13 +250,10 @@ export default function Dashboard() {
                         </div>
                         <p className="num mt-1 flex justify-between font-mono text-[11px] text-nevoa-500">
                           <span>{fmtHora(estado.reserva.inicio)}</span>
-                          <span>volta em {duracao(estado.resta)}</span>
+                          <span>devolve em {duracao(estado.resta)}</span>
                           <span>{fmtHora(estado.reserva.fim)}</span>
                         </p>
                       </div>
-                    )}
-                    {estado.tipo === 'pendente' && !somenteLeitura && (
-                      <p className="mt-2 text-xs font-semibold text-amber-700">Toque para informar o KM final</p>
                     )}
                   </button>
                 </li>
@@ -284,22 +264,15 @@ export default function Dashboard() {
 
         {/* Números do mês */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
-          <section className="card p-5 sm:col-span-2 lg:col-span-1">
-            <p className="eyebrow">KM rodados no mês</p>
-            <div className="mt-3">
-              <Odometro km={dados.kmTotal} />
-            </div>
-            <p className="mt-2 text-xs text-nevoa-500">Soma de KM final − KM inicial das reservas concluídas</p>
-          </section>
           <section className="card p-5">
-            <p className="eyebrow">Saídas no mês</p>
+            <p className="eyebrow">Reservas no mês</p>
             <p className="num mt-2 font-display text-4xl font-bold text-sicoob-escuro">{dados.saidas}</p>
-            <p className="text-xs text-nevoa-500">
+            <p className="text-xs text-nevoa-500 [overflow-wrap:anywhere]">
               {dados.concluidas} concluída{dados.concluidas === 1 ? '' : 's'}
             </p>
           </section>
           <section className={`card p-5 ${pendentes.length ? 'border-amber-300 bg-amber-50/60' : ''}`}>
-            <p className="eyebrow">Aguardando KM final</p>
+            <p className="eyebrow">Aguardando conclusão</p>
             <p className={`num mt-2 font-display text-4xl font-bold ${pendentes.length ? 'text-amber-600' : 'text-sicoob-escuro'}`}>{pendentes.length}</p>
             <p className="text-xs text-nevoa-500">{pendentes.length ? 'reservas para concluir' : 'tudo em dia'}</p>
           </section>
@@ -310,11 +283,11 @@ export default function Dashboard() {
         <section className="card p-5">
           <div className="flex items-end justify-between gap-2">
             <div>
-              <p className="eyebrow">Saídas por hora de início</p>
+              <p className="eyebrow">Reservas por hora de saída</p>
               <h2 className="text-lg font-semibold text-sicoob-escuro">Horários de pico</h2>
             </div>
             {dados.horaPico >= 0 && (
-              <p className="rounded-lg bg-sicoob-turquesa-claro px-2.5 py-1 font-mono text-xs font-semibold text-[#00766b]">
+              <p className="whitespace-nowrap rounded-lg bg-sicoob-turquesa-claro px-2.5 py-1 font-mono text-xs font-semibold text-[#00766b]">
                 pico às {String(dados.horaPico).padStart(2, '0')}h
               </p>
             )}
@@ -325,7 +298,7 @@ export default function Dashboard() {
                 <CartesianGrid vertical={false} stroke="#e9efef" />
                 <XAxis dataKey="hora" tick={{ fontSize: 11, fill: '#61777b', fontFamily: 'IBM Plex Mono' }} tickLine={false} axisLine={{ stroke: '#d7e0e1' }} interval="preserveStartEnd" />
                 <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#61777b' }} tickLine={false} axisLine={false} />
-                <Tooltip cursor={{ fill: '#f4f7f7', radius: 6 }} content={<DicaGrafico unidade="saídas" />} />
+                <Tooltip cursor={{ fill: '#f4f7f7', radius: 6 }} content={<DicaGrafico unidade="reservas" />} />
                 <Bar dataKey="saidas" radius={[6, 6, 2, 2]} maxBarSize={28} isAnimationActive={false}>
                   {dados.porHora.map((p) => (
                     <Cell key={p.hora} fill={p.saidas > 0 && p.saidas === dados.pico ? '#00AE9D' : '#003641'} />
@@ -337,27 +310,28 @@ export default function Dashboard() {
         </section>
 
         <section className="card p-5">
-          <p className="eyebrow">Reservas concluídas no mês</p>
-          <h2 className="text-lg font-semibold text-sicoob-escuro">KM rodados por veículo</h2>
+          <p className="eyebrow">No mês</p>
+          <h2 className="text-lg font-semibold text-sicoob-escuro">Reservas por veículo</h2>
           <div className="mt-4 h-60">
-            {dados.kmPorVeiculo.length === 0 ? (
-              <Vazio texto={carregando ? 'Carregando…' : 'Nenhuma reserva concluída neste mês.'} />
+            {dados.porVeiculo.length === 0 ? (
+              <Vazio texto={carregando ? 'Carregando…' : 'Nenhuma reserva neste mês.'} />
             ) : (
               <ResponsiveContainer>
-                <BarChart data={dados.kmPorVeiculo} layout="vertical" margin={{ left: 4, right: 28 }}>
+                <BarChart data={dados.porVeiculo} layout="vertical" margin={{ left: 4, right: 28 }}>
                   <CartesianGrid horizontal={false} stroke="#e9efef" />
-                  <XAxis type="number" tick={{ fontSize: 11, fill: '#61777b' }} tickLine={false} axisLine={false} tickFormatter={(v) => `${v} km`} />
+                  <XAxis type="number" tick={{ fontSize: 11, fill: '#61777b' }} allowDecimals={false} tickLine={false} axisLine={false} />
                   <YAxis
                     type="category"
                     dataKey="placa"
-                    width={78}
+                    width={104}
+                    tickFormatter={(p) => dados.porVeiculo.find((v) => v.placa === p)?.nome.slice(0, 14) ?? p}
                     tickLine={false}
                     axisLine={false}
-                    tick={{ fontSize: 12, fill: '#003641', fontWeight: 600, fontFamily: 'IBM Plex Mono' }}
+                    tick={{ fontSize: 12, fill: '#003641', fontWeight: 600 }}
                   />
-                  <Tooltip cursor={{ fill: '#f4f7f7', radius: 6 }} content={<DicaGrafico unidade="km" />} />
-                  <Bar dataKey="km" radius={[2, 6, 6, 2]} maxBarSize={34} isAnimationActive={false}>
-                    {dados.kmPorVeiculo.map((v) => (
+                  <Tooltip cursor={{ fill: '#f4f7f7', radius: 6 }} content={<DicaGrafico unidade="reservas" />} />
+                  <Bar dataKey="total" radius={[2, 6, 6, 2]} maxBarSize={34} isAnimationActive={false}>
+                    {dados.porVeiculo.map((v) => (
                       <Cell key={v.placa} fill={v.cor} />
                     ))}
                   </Bar>
@@ -368,19 +342,19 @@ export default function Dashboard() {
         </section>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
+      <div className="grid items-start gap-4 lg:grid-cols-2 [&>*]:min-w-0">
         <section className="card p-5">
           <div className="flex items-end justify-between">
             <div>
               <p className="eyebrow">Agenda</p>
-              <h2 className="text-lg font-semibold text-sicoob-escuro">Próximas saídas</h2>
+              <h2 className="text-lg font-semibold text-sicoob-escuro">Próximas reservas</h2>
             </div>
             <Link to="/calendario" className="flex items-center gap-1 text-xs font-semibold text-sicoob-turquesa hover:underline">
               Ver calendário <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
           {grupos.length === 0 ? (
-            <Vazio texto="Nenhuma saída agendada." />
+            <Vazio texto="Nenhuma reserva agendada." />
           ) : (
             <div className="mt-3 space-y-4">
               {grupos.map((g) => (
@@ -400,23 +374,28 @@ export default function Dashboard() {
         <section className="card p-5">
           <p className="eyebrow">Pendências</p>
           <h2 className="flex items-center gap-2 text-lg font-semibold text-sicoob-escuro">
-            <Flag className="h-4 w-4" /> Aguardando KM final
+            <Flag className="h-4 w-4" /> Aguardando conclusão
           </h2>
           {pendentes.length === 0 ? (
             <Vazio texto="Tudo em dia. Nenhuma reserva pendente de conclusão." />
           ) : (
             <ul className="mt-3 space-y-1">
-              {pendentes.map((r) => (
+              {pendentes.slice(0, 5).map((r) => (
                 <LinhaReserva
                   key={r.id}
                   r={r}
                   onClick={() => (somenteLeitura ? detalhar(r) : concluir(r))}
-                  acao={somenteLeitura ? undefined : 'Informar KM'}
+                  acao={somenteLeitura ? undefined : 'Concluir'}
                   veiculo={veiculoPorId.get(r.veiculo_id)}
                   motorista={motoristaPorId.get(r.motorista_id)?.nome}
                 />
               ))}
             </ul>
+          )}
+          {pendentes.length > 5 && (
+            <Link to="/reservas?filtro=pendentes" className="mt-3 flex items-center justify-center gap-1 rounded-xl py-2 text-sm font-semibold text-[#00766b] hover:bg-nevoa-50">
+              Ver todas as {pendentes.length} <ArrowRight className="h-4 w-4" />
+            </Link>
           )}
         </section>
       </div>
@@ -430,7 +409,7 @@ function DicaGrafico({ active, payload, label, unidade }: TooltipProps<number, s
   return (
     <div className="rounded-xl bg-sicoob-noite px-3 py-2 text-white shadow-elevado">
       <p className="font-mono text-[11px] text-white/60">{label}</p>
-      <p className="num font-display text-sm font-semibold">{unidade === 'km' ? fmtKm(v) : `${v} ${v === 1 ? 'saída' : unidade}`}</p>
+      <p className="num font-display text-sm font-semibold">{`${v} ${v === 1 ? 'reserva' : unidade}`}</p>
     </div>
   );
 }
@@ -439,10 +418,11 @@ function LinhaReserva({ r, onClick, veiculo, motorista, acao }: { r: Reserva; on
   return (
     <li>
       <button onClick={onClick} className="group flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left transition hover:bg-nevoa-50">
-        <Placa placa={veiculo?.placa} tamanho="sm" />
+        <span className="hidden sm:inline-flex"><Placa placa={veiculo?.placa} tamanho="sm" /></span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-nevoa-900">{motorista}</p>
-          <p className="truncate text-xs text-nevoa-500">
+          <p className="truncate text-sm font-semibold text-nevoa-900">{nomeVeiculo(veiculo)} <span className="font-mono text-xs font-medium text-nevoa-500 sm:hidden">{veiculo?.placa}</span></p>
+          <p className="truncate text-xs text-nevoa-700">{motorista}</p>
+          <p className="text-xs text-nevoa-500 [overflow-wrap:anywhere]">
             {fmtPeriodo(r.inicio, r.fim)}
             {r.destino ? ` · ${r.destino}` : ''}
           </p>

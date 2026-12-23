@@ -4,7 +4,7 @@ const AgoraContext = createContext<Date>(new Date());
 
 /**
  * Relógio compartilhado: atualiza a cada 30 s (e ao voltar para a aba),
- * para que "Em uso", "Aguardando KM final" e a virada de mês se recalculem
+ * para que "Em uso", "Aguardando conclusão" e a virada de mês se recalculem
  * sozinhos mesmo com a tela parada.
  */
 export function AgoraProvider({ children }: { children: ReactNode }) {

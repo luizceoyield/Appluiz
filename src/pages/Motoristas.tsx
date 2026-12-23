@@ -1,25 +1,18 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Loader2, Pencil, Plus, Power, RotateCcw, Users } from 'lucide-react';
+import { Loader2, LogOut, Pencil, Plus, Power, RotateCcw, Sparkles, Users } from 'lucide-react';
 import { Modal } from '../components/Modal';
 import { useConfirmar } from '../components/Confirmar';
+import { useNovidades } from '../components/Novidades';
 import { mensagemErro } from '../lib/backend';
 import { useData } from '../lib/DataContext';
-import { fmtKm } from '../lib/format';
 import { useToast } from '../lib/toast';
 import type { Motorista } from '../lib/types';
 
 export default function Motoristas() {
   const { backend, motoristas, reservas, recarregar, somenteLeitura } = useData();
-  const estatisticas = useMemo(() => {
-    const m = new Map<string, { viagens: number; km: number }>();
-    reservas
-      .filter((r) => r.status === 'concluida')
-      .forEach((r) => {
-        const st = m.get(r.motorista_id) ?? { viagens: 0, km: 0 };
-        st.viagens++;
-        st.km += Number(r.km_rodados ?? 0);
-        m.set(r.motorista_id, st);
-      });
+  const reservasPorMotorista = useMemo(() => {
+    const m = new Map<string, number>();
+    reservas.filter((r) => r.status !== 'cancelada').forEach((r) => m.set(r.motorista_id, (m.get(r.motorista_id) ?? 0) + 1));
     return m;
   }, [reservas]);
   const toast = useToast();
@@ -74,7 +67,7 @@ export default function Motoristas() {
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,230px),1fr))] gap-4">
           {lista.map((m) => {
-            const st = estatisticas.get(m.id) ?? { viagens: 0, km: 0 };
+            const total = reservasPorMotorista.get(m.id) ?? 0;
             return (
               <div key={m.id} className={`card-interativo p-4 ${m.ativo ? '' : 'opacity-60'}`}>
                 <div className="flex items-center gap-3">
@@ -102,14 +95,10 @@ export default function Motoristas() {
                     </div>
                   )}
                 </div>
-                <div className="mt-4 grid grid-cols-3 gap-2 border-t border-nevoa-100 pt-3 text-center">
+                <div className="mt-4 grid grid-cols-2 gap-2 border-t border-nevoa-100 pt-3 text-center">
                   <div>
-                    <p className="num font-mono text-sm font-semibold text-sicoob-escuro">{st.viagens}</p>
-                    <p className="text-[11px] text-nevoa-500">viagens</p>
-                  </div>
-                  <div>
-                    <p className="num font-mono text-sm font-semibold text-sicoob-escuro">{fmtKm(st.km)}</p>
-                    <p className="text-[11px] text-nevoa-500">rodados</p>
+                    <p className="num font-mono text-sm font-semibold text-sicoob-escuro">{total}</p>
+                    <p className="text-[11px] text-nevoa-500">{total === 1 ? 'reserva' : 'reservas'}</p>
                   </div>
                   <div className="min-w-0">
                     <p className="truncate font-mono text-sm font-semibold text-sicoob-escuro">{m.telefone || '—'}</p>
@@ -121,6 +110,8 @@ export default function Motoristas() {
           })}
         </div>
       )}
+
+      <MinhaConta />
 
       <Modal aberto={editando !== null} titulo={editando === 'novo' ? 'Novo motorista' : 'Editar motorista'} onFechar={() => setEditando(null)}>
         {editando !== null && (
@@ -135,6 +126,43 @@ export default function Motoristas() {
         )}
       </Modal>
     </div>
+  );
+}
+
+/** Único lugar do app para sair da conta. */
+function MinhaConta() {
+  const { conta } = useData().backend;
+  const confirmar = useConfirmar();
+  const verNovidades = useNovidades();
+  const toast = useToast();
+  if (!conta) return null;
+
+  async function sair() {
+    const ok = await confirmar({
+      titulo: 'Sair da conta',
+      mensagem: 'Quer mesmo sair da conta? Para usar o app de novo, será preciso informar e-mail e senha.',
+      confirmar: 'Sair da conta',
+      perigo: true,
+    });
+    if (!ok) return;
+    try {
+      await conta!.sair();
+    } catch (e) {
+      toast('erro', `Não foi possível sair: ${mensagemErro(e)}`);
+    }
+  }
+
+  return (
+    <section className="card !mt-8 flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0">
+        <h2 className="font-semibold text-sicoob-escuro">Sua conta</h2>
+        <p className="truncate text-sm text-nevoa-600">{conta.email}</p>
+      </div>
+      <div className="flex flex-wrap gap-2 pr-16 sm:pr-0">
+        <button className="btn-secundario" onClick={verNovidades}><Sparkles className="h-4 w-4" /> Rever novidades</button>
+        <button className="btn-secundario text-red-700" onClick={sair}><LogOut className="h-4 w-4" /> Sair da conta</button>
+      </div>
+    </section>
   );
 }
 
@@ -174,7 +202,7 @@ function FormMotorista({ motorista, onSalvo, onCancelar }: { motorista?: Motoris
       </div>
       <div>
         <label className="rotulo" htmlFor="telefone">Telefone</label>
-        <input id="telefone" type="tel" className="campo" placeholder="(62) 90000-0000" value={telefone} onChange={(e) => setTelefone(e.target.value)} />
+        <input id="telefone" type="tel" className="campo" placeholder="(69) 90000-0000" value={telefone} onChange={(e) => setTelefone(e.target.value)} />
       </div>
       {erro && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{erro}</p>}
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

@@ -97,6 +97,6 @@
 @media (max-width: 640px) {
   .fc .fc-toolbar { flex-direction: column; gap: 0.5rem; }
   .fc .fc-toolbar-title { font-size: 1.05rem; }
-  .fc .fc-daygrid-event { padding: 1px 3px; font-size: 10px; }
+  .fc .fc-daygrid-event { padding: 1px 3px; font-size: 9px; }
   .fc .fc-daygrid-day-frame { min-height: 64px; }
 }

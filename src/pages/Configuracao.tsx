@@ -8,8 +8,8 @@ export default function Configuracao({ motivo }: { motivo: 'config' | 'sem-acess
           <img src={logo} alt="Sicoob Centro" className="h-12 w-auto" />
           <h1 className="mt-6 text-xl font-bold text-sicoob-escuro">Não foi possível abrir os dados da frota</h1>
           <p className="mt-3 text-sm text-nevoa-700">
-            Entre na sua conta do claude.ai e abra esta página pelo link compartilhado. Se continuar aparecendo,
-            peça ao responsável pela frota para liberar seu acesso.
+            Verifique sua conexão com a internet e recarregue a página. Se continuar aparecendo, fale com o
+            responsável pela frota.
           </p>
         </div>
       </div>

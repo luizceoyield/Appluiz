@@ -6,3 +6,5 @@ dist
 .DS_Store
 *.tsbuildinfo
 dist-claude
+backup-frota-*.json
+.vercel

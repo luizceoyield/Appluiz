@@ -1,10 +1,8 @@
 const dataFmt = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 const horaFmt = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
-const kmFmt = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 
 export const fmtData = (iso: string | Date) => dataFmt.format(new Date(iso));
 export const fmtHora = (iso: string | Date) => horaFmt.format(new Date(iso));
-export const fmtKm = (km: number | null | undefined) => (km === null || km === undefined ? '—' : `${kmFmt.format(Number(km))} km`);
 
 export function fmtPeriodo(inicio: string, fim: string) {
   const a = new Date(inicio);
@@ -33,3 +31,7 @@ export function juntarDataHora(data: string, hora: string) {
   const [h, min] = hora.split(':').map(Number);
   return new Date(y, m - 1, d, h, min);
 }
+
+/** Nome do carro para mostrar às pessoas: "CHEVROLET ONIX" (ou só o modelo). */
+export const nomeVeiculo = (v?: { marca: string | null; modelo: string }) =>
+  v ? [v.marca, v.modelo].filter(Boolean).join(' ') : 'Veículo';

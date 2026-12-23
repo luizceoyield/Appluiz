@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useState, type ReactNode } from
 import { Ban, Flag, Pencil } from 'lucide-react';
 import { mensagemErro } from '../lib/backend';
 import { useData } from '../lib/DataContext';
-import { fmtKm, fmtPeriodo } from '../lib/format';
+import { fmtPeriodo, nomeVeiculo } from '../lib/format';
 import { useToast } from '../lib/toast';
 import type { Reserva } from '../lib/types';
 import { ConcluirForm } from './ConcluirForm';
@@ -16,14 +16,15 @@ type Estado =
   | { tipo: 'nova'; prefill?: PrefillReserva }
   | { tipo: 'editar'; reserva: Reserva }
   | { tipo: 'concluir'; reserva: Reserva }
-  | { tipo: 'detalhe'; reserva: Reserva }
+  | { tipo: 'detalhe'; reserva: Reserva; podeConcluir: boolean }
   | null;
 
 interface Acoes {
   novaReserva: (prefill?: PrefillReserva) => void;
   editar: (r: Reserva) => void;
   concluir: (r: Reserva) => void;
-  detalhar: (r: Reserva) => void;
+  /** `podeConcluir`: a conclusão só é oferecida na aba Reservas. */
+  detalhar: (r: Reserva, podeConcluir?: boolean) => void;
   cancelar: (r: Reserva) => Promise<void>;
 }
 
@@ -45,7 +46,7 @@ export function ReservaAcoesProvider({ children }: { children: ReactNode }) {
       const v = veiculoPorId.get(r.veiculo_id);
       const ok = await confirmar({
         titulo: 'Cancelar reserva',
-        mensagem: `Cancelar a reserva de ${v?.placa ?? 'veículo'} em ${fmtPeriodo(r.inicio, r.fim)}?\n\nO horário fica livre e o registro continua guardado no histórico.`,
+        mensagem: `Cancelar a reserva de ${nomeVeiculo(v)} (${v?.placa ?? '—'}) em ${fmtPeriodo(r.inicio, r.fim)}?\n\nO horário fica livre e o registro continua guardado no histórico.`,
         confirmar: 'Cancelar reserva',
         perigo: true,
       });
@@ -65,7 +66,7 @@ export function ReservaAcoesProvider({ children }: { children: ReactNode }) {
     novaReserva: (prefill) => (somenteLeitura ? toast('erro', 'Você tem acesso apenas para visualizar.') : setEstado({ tipo: 'nova', prefill })),
     editar: (reserva) => setEstado({ tipo: 'editar', reserva }),
     concluir: (reserva) => setEstado({ tipo: 'concluir', reserva }),
-    detalhar: (reserva) => setEstado({ tipo: 'detalhe', reserva }),
+    detalhar: (reserva, podeConcluir = false) => setEstado({ tipo: 'detalhe', reserva, podeConcluir }),
     cancelar,
   };
 
@@ -75,7 +76,7 @@ export function ReservaAcoesProvider({ children }: { children: ReactNode }) {
     <Ctx.Provider value={acoes}>
       {children}
 
-      <Modal aberto={estado?.tipo === 'nova' || estado?.tipo === 'editar'} titulo={estado?.tipo === 'editar' ? 'Editar reserva' : 'Nova reserva / Registro de saída'} onFechar={fechar} largura="max-w-2xl">
+      <Modal aberto={estado?.tipo === 'nova' || estado?.tipo === 'editar'} titulo={estado?.tipo === 'editar' ? 'Editar reserva' : 'Nova reserva'} onFechar={fechar} largura="max-w-2xl">
         {(estado?.tipo === 'nova' || estado?.tipo === 'editar') && (
           <ReservaForm
             key={estado.tipo === 'editar' ? estado.reserva.id : 'nova'}
@@ -98,8 +99,7 @@ export function ReservaAcoesProvider({ children }: { children: ReactNode }) {
               <div className="flex items-center gap-3">
                 <Placa placa={veiculoPorId.get(r.veiculo_id)?.placa} tamanho="lg" />
                 <div>
-                  <p className="font-display font-semibold text-sicoob-escuro">{veiculoPorId.get(r.veiculo_id)?.modelo}</p>
-                  <p className="text-sm text-nevoa-500">{veiculoPorId.get(r.veiculo_id)?.marca}</p>
+                  <p className="font-display font-semibold text-sicoob-escuro">{nomeVeiculo(veiculoPorId.get(r.veiculo_id))}</p>
                 </div>
               </div>
               <StatusBadge reserva={r} />
@@ -109,22 +109,15 @@ export function ReservaAcoesProvider({ children }: { children: ReactNode }) {
               <Item rotulo="Cargo" valor={motoristaPorId.get(r.motorista_id)?.cargo ?? '—'} />
               <Item rotulo="Período" valor={fmtPeriodo(r.inicio, r.fim)} span />
               <Item rotulo="Destino" valor={r.destino ?? '—'} span />
-              {r.status === 'concluida' ? (
-                <>
-                  <Item rotulo="KM inicial" valor={fmtKm(r.km_inicial)} />
-                  <Item rotulo="KM final" valor={fmtKm(r.km_final)} />
-                  <Item rotulo="KM rodados" valor={fmtKm(r.km_rodados)} span />
-                </>
-              ) : (
-                r.status === 'agendada' && <Item rotulo="Quilometragem" valor="Informada ao concluir a reserva" span />
-              )}
               {r.finalidade && <Item rotulo="Finalidade" valor={r.finalidade} span />}
             </dl>
             {r.status === 'agendada' && !somenteLeitura && (
               <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
                 <button className="btn-secundario" onClick={() => cancelar(r)}><Ban className="h-4 w-4" /> Cancelar reserva</button>
                 <button className="btn-secundario" onClick={() => setEstado({ tipo: 'editar', reserva: r })}><Pencil className="h-4 w-4" /> Editar</button>
-                <button className="btn-destaque" onClick={() => setEstado({ tipo: 'concluir', reserva: r })}><Flag className="h-4 w-4" /> Concluir (KM final)</button>
+                {estado.podeConcluir && (
+                  <button className="btn-destaque" onClick={() => setEstado({ tipo: 'concluir', reserva: r })}><Flag className="h-4 w-4" /> Concluir</button>
+                )}
               </div>
             )}
           </div>

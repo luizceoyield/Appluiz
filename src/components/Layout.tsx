@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { CalendarDays, Car, ClipboardList, DatabaseBackup, LayoutDashboard, Loader2, Plus, Users } from 'lucide-react';
+import { CalendarDays, Car, ClipboardList, DatabaseBackup, House, Loader2, Plus, Users } from 'lucide-react';
 import { useAgora } from '../lib/agora';
 import { mensagemErro } from '../lib/backend';
 import { useData } from '../lib/DataContext';
@@ -9,9 +9,9 @@ import { useReservaAcoes } from './ReservaAcoes';
 import logo from '../assets/logo-sicoob-centro.png';
 
 const menu = [
-  { to: '/', rotulo: 'Dashboard', icone: LayoutDashboard },
+  { to: '/', rotulo: 'Início', icone: House },
   { to: '/calendario', rotulo: 'Calendário', icone: CalendarDays },
-  { to: '/reservas', rotulo: 'Saídas', icone: ClipboardList },
+  { to: '/reservas', rotulo: 'Reservas', icone: ClipboardList },
   { to: '/veiculos', rotulo: 'Veículos', icone: Car },
   { to: '/motoristas', rotulo: 'Motoristas', icone: Users },
 ];
@@ -63,7 +63,7 @@ export function Layout() {
           <div className="rounded-2xl bg-white px-4 py-3.5 shadow-lg shadow-black/20">
             <img src={logo} alt="Sicoob Centro" className="h-9 w-auto" />
           </div>
-          <p className="eyebrow mt-4 px-1 text-white/45">Gestão de Frota</p>
+          <p className="eyebrow mt-4 px-1 text-white/45">Reserva de veículos</p>
         </div>
 
         {!somenteLeitura && (
