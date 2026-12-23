@@ -34,6 +34,10 @@ export interface Backend {
   concluirReserva(id: string): Promise<void>;
   cancelarReserva(id: string): Promise<void>;
   salvarVeiculo(dados: DadosVeiculo, id?: string): Promise<void>;
+  /** Tira o carro das listas e mantém as reservas dele. */
+  excluirVeiculo(id: string): Promise<void>;
+  /** Apaga de vez o carro e as reservas. `quantas` é o número que a pessoa viu e confirmou. */
+  excluirVeiculoEReservas(id: string, quantas: number): Promise<void>;
   salvarMotorista(dados: DadosMotorista, id?: string): Promise<void>;
   definirAtivo(tabela: 'veiculos' | 'motoristas', id: string, ativo: boolean): Promise<void>;
   exportarBackup(): Promise<void>;

@@ -87,7 +87,7 @@ export default function Reservas() {
         </div>
         <select className="campo" aria-label="Carro" value={veiculoId} onChange={(e) => setVeiculoId(e.target.value)}>
           <option value="">Todos os carros</option>
-          {veiculos.map((v) => <option key={v.id} value={v.id}>{nomeVeiculo(v)} · {v.placa}</option>)}
+          {veiculos.map((v) => <option key={v.id} value={v.id}>{nomeVeiculo(v)} · {v.placa}{v.excluido_em ? ' (excluído)' : ''}</option>)}
         </select>
       </div>
 

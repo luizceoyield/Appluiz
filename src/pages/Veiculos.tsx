@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Loader2, Pencil, Plus, Power, RotateCcw } from 'lucide-react';
+import { Download, Loader2, Pencil, Plus, Power, RotateCcw, Trash2 } from 'lucide-react';
 import { Modal } from '../components/Modal';
 import { Carro, NOME_TIPO, reconhecerTipo } from '../components/Carro';
 import { Placa } from '../components/Placa';
@@ -21,7 +21,10 @@ export default function Veiculos() {
   const [editando, setEditando] = useState<Veiculo | 'novo' | null>(null);
   const [mostrarInativos, setMostrarInativos] = useState(false);
 
-  const lista = veiculos.filter((v) => mostrarInativos || v.ativo);
+  const [excluindo, setExcluindo] = useState<Veiculo | null>(null);
+
+  const cadastrados = veiculos.filter((v) => !v.excluido_em);
+  const lista = cadastrados.filter((v) => mostrarInativos || v.ativo);
 
   async function alternarAtivo(v: Veiculo) {
     if (v.ativo) {
@@ -78,6 +81,7 @@ export default function Veiculos() {
                     <button className="btn-secundario flex-1" onClick={() => alternarAtivo(v)}>
                       {v.ativo ? <Power className="h-4 w-4" /> : <RotateCcw className="h-4 w-4" />} {v.ativo ? 'Desativar' : 'Reativar'}
                     </button>
+                    <button className="btn-secundario flex-1 text-red-700" onClick={() => setExcluindo(v)}><Trash2 className="h-4 w-4" /> Excluir</button>
                   </div>
                 )}
               </li>
@@ -86,11 +90,24 @@ export default function Veiculos() {
         </ul>
       )}
 
-      {veiculos.some((v) => !v.ativo) && (
+      {cadastrados.some((v) => !v.ativo) && (
         <label className="flex min-h-11 w-fit items-center gap-2.5 text-sm text-nevoa-700">
           <input type="checkbox" className="h-5 w-5 accent-sicoob-acao" checked={mostrarInativos} onChange={(e) => setMostrarInativos(e.target.checked)} /> Mostrar inativos
         </label>
       )}
+
+      <Modal aberto={excluindo !== null} titulo="Certeza de excluir?" onFechar={() => setExcluindo(null)} largura="max-w-md">
+        {excluindo && (
+          <ExcluirVeiculo
+            veiculo={excluindo}
+            onExcluido={() => {
+              setExcluindo(null);
+              recarregar();
+            }}
+            onCancelar={() => setExcluindo(null)}
+          />
+        )}
+      </Modal>
 
       <Modal aberto={editando !== null} titulo={editando === 'novo' ? 'Novo veículo' : 'Editar veículo'} onFechar={() => setEditando(null)}>
         {editando !== null && (
@@ -105,6 +122,105 @@ export default function Veiculos() {
           />
         )}
       </Modal>
+    </div>
+  );
+}
+
+function ExcluirVeiculo({ veiculo, onExcluido, onCancelar }: { veiculo: Veiculo; onExcluido: () => void; onCancelar: () => void }) {
+  const { backend, reservas, corDe } = useData();
+  const toast = useToast();
+  const agora = useAgora();
+  const [manter, setManter] = useState(true);
+  const [ocupado, setOcupado] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  const dele = reservas.filter((r) => r.veiculo_id === veiculo.id);
+  const futuras = dele.filter((r) => r.status === 'agendada' && new Date(r.fim) > agora).length;
+  const n = (q: number) => `${q} ${q === 1 ? 'agenda' : 'agendas'}`;
+  const apagar = dele.length === 0 || !manter;
+
+  async function executar(acao: () => Promise<void>, aoFim: () => void) {
+    setOcupado(true);
+    setErro(null);
+    try {
+      await acao();
+      aoFim();
+    } catch (e) {
+      setErro(mensagemErro(e));
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  const excluir = () =>
+    executar(
+      () => (apagar ? backend.excluirVeiculoEReservas(veiculo.id, dele.length) : backend.excluirVeiculo(veiculo.id)),
+      () => {
+        toast('sucesso', dele.length === 0 ? 'Carro excluído.' : apagar ? `Carro e ${n(dele.length)} excluídos.` : 'Carro excluído. As agendas foram mantidas.');
+        onExcluido();
+      },
+    );
+
+  const opcoes = [
+    {
+      valor: true,
+      titulo: 'Manter agendas',
+      texto: `O carro sai da lista e não pode mais ser reservado. ${dele.length === 1 ? 'A agenda dele continua' : `As ${n(dele.length)} dele continuam`} no app.${
+        futuras ? ` Atenção: ${futuras === 1 ? '1 ainda não terminou e continua valendo' : `${futuras} ainda não terminaram e continuam valendo`}.` : ''
+      }`,
+    },
+    {
+      valor: false,
+      titulo: 'Excluir agendas',
+      texto: `Apaga o carro e ${dele.length === 1 ? 'a agenda dele' : `as ${n(dele.length)} dele`}, inclusive o histórico. Não dá para desfazer.`,
+    },
+  ];
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-4">
+        <Carro modelo={veiculo.modelo} cor={corDe(veiculo.id)} className="w-24 shrink-0" />
+        <div>
+          <p className="font-semibold text-nevoa-900">{nomeVeiculo(veiculo)}</p>
+          <Placa placa={veiculo.placa} tamanho="sm" />
+        </div>
+      </div>
+
+      {dele.length === 0 ? (
+        <p className="text-sm text-nevoa-700">Este carro não tem nenhuma agenda. Ele será apagado do cadastro.</p>
+      ) : (
+        <fieldset className="space-y-2">
+          <legend className="rotulo">O que fazer com as agendas deste carro?</legend>
+          {opcoes.map((o) => (
+            <label
+              key={o.titulo}
+              className={`flex cursor-pointer gap-3 rounded-2xl border-2 p-4 transition-colors focus-within:ring-2 focus-within:ring-sicoob-acao focus-within:ring-offset-2 ${
+                manter !== o.valor ? 'border-nevoa-200 hover:border-nevoa-300' : o.valor ? 'border-sicoob-acao bg-sicoob-turquesa-claro' : 'border-red-600 bg-red-50'
+              }`}
+            >
+              <input type="radio" name="agendas" className={`mt-0.5 h-5 w-5 shrink-0 ${o.valor ? 'accent-sicoob-acao' : 'accent-red-600'}`} checked={manter === o.valor} onChange={() => setManter(o.valor)} />
+              <span>
+                <span className="block font-semibold text-nevoa-900">{o.titulo}</span>
+                <span className="mt-0.5 block text-sm text-nevoa-700">{o.texto}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+
+      {dele.length > 0 && apagar && (
+        <button type="button" className="btn-secundario w-full" disabled={ocupado} onClick={() => executar(() => backend.exportarBackup(), () => toast('sucesso', 'Backup baixado.'))}>
+          <Download className="h-4 w-4" /> Baixar um backup antes
+        </button>
+      )}
+      {erro && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{erro}</p>}
+
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <button type="button" className="btn-secundario" onClick={onCancelar}>Voltar</button>
+        <button type="button" className="btn-perigo" disabled={ocupado} onClick={excluir}>
+          {ocupado && <Loader2 className="h-4 w-4 animate-spin" />} {dele.length === 0 ? 'Excluir carro' : apagar ? `Excluir carro e ${n(dele.length)}` : 'Excluir e manter agendas'}
+        </button>
+      </div>
     </div>
   );
 }
@@ -174,7 +290,7 @@ function FormVeiculo({ veiculo, corSugerida, onSalvo, onCancelar }: { veiculo?: 
       </div>
       {trocouPlaca && (
         <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">
-          As reservas antigas deste veículo vão aparecer com a nova placa. Se o carro foi trocado por outro, volte, desative este e cadastre o novo.
+          As reservas antigas deste veículo vão aparecer com a nova placa. Se o carro foi trocado por outro, volte, exclua este mantendo as agendas e cadastre o novo.
         </p>
       )}
       <div>

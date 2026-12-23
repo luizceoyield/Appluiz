@@ -81,6 +81,7 @@ function paraVeiculo(d: DocSnap): Veiculo {
     ano: num(x.ano),
     cor: String(x.cor ?? '#00AE9D'),
     ativo: x.ativo !== false,
+    excluido_em: (x.excluido_em as string) ?? null,
     criado_em: String(x.criado_em ?? ''),
   };
 }
@@ -199,10 +200,16 @@ export function criarBackendClaude(db: DB): Backend {
 
     async salvarVeiculo(dados, id) {
       const placa = dados.placa.trim().toUpperCase();
-      if (estado.veiculos.some((v) => v.id !== id && v.placa.toUpperCase() === placa)) throw new PlacaDuplicadaError();
+      if (estado.veiculos.some((v) => v.id !== id && !v.excluido_em && v.placa.toUpperCase() === placa)) throw new PlacaDuplicadaError();
       const campos = { ...dados, placa };
       if (id) await alterar('veiculos', id, 'editado', campos);
       else await criar('veiculos', { ...campos, ativo: true });
+    },
+
+    excluirVeiculo: (id) => alterar('veiculos', id, 'excluido', { ativo: false, excluido_em: agora() }),
+
+    async excluirVeiculoEReservas() {
+      throw new Error('Esta versão do app não apaga reservas. Escolha "Manter agendas".');
     },
 
     async salvarMotorista(dados, id) {

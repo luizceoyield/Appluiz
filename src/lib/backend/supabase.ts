@@ -48,8 +48,9 @@ function criarConta(sb: SupabaseClient, sessao: Session): Conta {
 }
 
 /**
- * Dados no Supabase. Nada é apagado: veículos e motoristas são desativados,
- * reservas são canceladas e cada linha guarda as versões anteriores em `historico`.
+ * Dados no Supabase. Motoristas são desativados, reservas são canceladas e cada linha
+ * guarda as versões anteriores em `historico`. A única ação que apaga registros é
+ * `excluirVeiculoEReservas`, por uma função do banco que confere a quantidade confirmada.
  * As colunas de KM continuam no banco (e no backup), mas o app não mexe nelas.
  */
 export function criarBackendSupabase(sb: SupabaseClient, sessao: Session): Backend {
@@ -192,6 +193,13 @@ export function criarBackendSupabase(sb: SupabaseClient, sessao: Session): Backe
         if (codigo(e) === PG_DUPLICADO) throw new PlacaDuplicadaError();
         throw erroAmigavel(e);
       }
+    },
+
+    excluirVeiculo: (id) => amigavel(atualizar('veiculos', id, 'excluido', { ativo: false, excluido_em: agora() })),
+
+    async excluirVeiculoEReservas(id, quantas) {
+      const { error } = await sb.rpc('excluir_veiculo_e_reservas', { p_veiculo: id, p_reservas: quantas });
+      if (error) throw erroAmigavel(error);
     },
 
     salvarMotorista: (dados, id) =>

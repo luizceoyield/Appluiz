@@ -17,6 +17,8 @@ export interface Veiculo {
   ano: number | null;
   cor: string;
   ativo: boolean;
+  /** Excluído com as reservas mantidas: some das listas, mas o histórico ainda mostra o nome. */
+  excluido_em?: string | null;
   criado_em: string;
 }
 
