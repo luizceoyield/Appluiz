@@ -1,5 +1,5 @@
 import { CalendarPlus, Check } from 'lucide-react';
-import { baixarAgenda, linkGoogleAgenda } from '../lib/agenda';
+import { linkGoogleAgenda, linkOutlook } from '../lib/agenda';
 import type { DadosReserva } from '../lib/backend';
 import { useData } from '../lib/DataContext';
 import { bonito, fmtHorario, nomeVeiculo } from '../lib/format';
@@ -35,7 +35,7 @@ export function ReservaConfirmada({ dados, onFechar }: { dados: DadosReserva; on
       <p className="mt-7 flex items-center justify-center gap-2 text-sm font-semibold text-nevoa-700"><CalendarPlus className="h-4 w-4" /> Adicionar à agenda</p>
       <div className="mt-2 grid grid-cols-2 gap-2">
         <a className="btn-secundario" href={linkGoogleAgenda(dados, v)} target="_blank" rel="noreferrer">Google</a>
-        <button className="btn-secundario" onClick={() => baixarAgenda(dados, v)}>Outlook ou iPhone</button>
+        <a className="btn-secundario" href={linkOutlook(dados, v)} target="_blank" rel="noreferrer">Outlook / Teams</a>
       </div>
       <button className="btn-primario mt-3 w-full py-3" onClick={onFechar}>Pronto</button>
     </div>

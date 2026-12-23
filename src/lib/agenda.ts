@@ -3,7 +3,6 @@ import { nomeVeiculo } from './format';
 import type { Veiculo } from './types';
 
 const utc = (d: Date) => d.toISOString().replace(/[-:]|\.\d{3}/g, '');
-const texto = (s: string) => s.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1');
 const resumo = (v?: Veiculo) => `Reserva: ${nomeVeiculo(v)}${v ? ` (${v.placa})` : ''}`;
 
 export function linkGoogleAgenda(r: DadosReserva, v?: Veiculo) {
@@ -11,22 +10,15 @@ export function linkGoogleAgenda(r: DadosReserva, v?: Veiculo) {
   return `https://calendar.google.com/calendar/render?${p}`;
 }
 
-/** Arquivo .ics, aceito por Outlook, iPhone e outros. */
-export function baixarAgenda(r: DadosReserva, v?: Veiculo) {
-  const linhas = [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Frota Sicoob Centro//PT-BR', 'BEGIN:VEVENT',
-    `UID:${r.veiculo_id}-${utc(r.inicio)}@frota-sicoob`, `DTSTAMP:${utc(new Date())}`,
-    `DTSTART:${utc(r.inicio)}`, `DTEND:${utc(r.fim)}`, `SUMMARY:${texto(resumo(v))}`,
-    ...(r.destino ? [`LOCATION:${texto(r.destino)}`] : []),
-    ...(r.finalidade ? [`DESCRIPTION:${texto(r.finalidade)}`] : []),
-    'END:VEVENT', 'END:VCALENDAR',
-  ];
-  const url = URL.createObjectURL(new Blob([linhas.join('\r\n')], { type: 'text/calendar' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'reserva.ics';
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+/**
+ * Abre o Outlook da conta de trabalho com o compromisso preenchido; a pessoa só salva.
+ * O calendário do Teams é o mesmo. Usa %20 porque o Outlook mostra o "+" dos espaços no título.
+ */
+export function linkOutlook(r: DadosReserva, v?: Veiculo) {
+  const data = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, '+00:00');
+  const p = new URLSearchParams({
+    path: '/calendar/action/compose', rru: 'addevent', subject: resumo(v),
+    startdt: data(r.inicio), enddt: data(r.fim), location: r.destino ?? '', body: r.finalidade ?? '',
+  });
+  return `https://outlook.office.com/calendar/0/deeplink/compose?${p.toString().replace(/\+/g, '%20')}`;
 }
