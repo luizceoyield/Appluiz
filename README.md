@@ -19,9 +19,9 @@ Stack: React + Vite + TypeScript + Tailwind · FullCalendar · Recharts · Supab
 | Camada | O que faz |
 | --- | --- |
 | Banco relacional (Supabase/PostgreSQL) | Todos os dados ficam no servidor, nada fica só no navegador. |
-| Exclusão bloqueada | `DELETE` e `TRUNCATE` são recusados por trigger em todas as tabelas (inclusive para administradores) e o app não tem permissão de exclusão. "Excluir" = **desativar**; reservas são **canceladas**. |
-| Auditoria | Toda inclusão e alteração é copiada (valores antigos e novos) para a tabela `auditoria`, que não pode ser alterada nem apagada. |
-| Integridade | Chaves estrangeiras `ON DELETE RESTRICT`, fim > início, placa única. |
+| Exclusão controlada | Motoristas são **desativados** e reservas são **canceladas**. Só carros podem ser excluídos: mantendo as reservas (o carro recebe `excluido_em`) ou apagando-as, pela função `excluir_veiculo_e_reservas`, que confere a quantidade confirmada. `DELETE` direto não é permitido a quem usa o app. |
+| Histórico | Cada registro guarda as versões anteriores na coluna `historico` (até 40). |
+| Integridade | Fim > início, sem reservas sobrepostas, placa única entre os carros não excluídos. |
 | Backup manual | Botão **Exportar backup** baixa um JSON com todas as tabelas. |
 | Backup do Supabase | **Recomendado:** ative *Point-in-Time Recovery* em *Project Settings → Add-ons* (plano Pro) para restaurar o banco em qualquer momento. |
 
