@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, CalendarDays, Car, Sparkles, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarDays, CalendarPlus, Car, Sparkles, type LucideIcon } from 'lucide-react';
 import { useData } from '../lib/DataContext';
 import { Carro } from './Carro';
 import { Modal } from './Modal';
@@ -7,7 +7,7 @@ import { Modal } from './Modal';
 /** Troque a versão para mostrar o tutorial de novo, uma vez por pessoa, em uma próxima atualização. */
 const VERSAO = '2026-12-foco-em-reservas';
 
-const passos: { icone: LucideIcon; titulo: string; texto: string }[] = [
+const passos: { icone: LucideIcon; titulo: string; texto: string; destaque?: string }[] = [
   {
     icone: Sparkles,
     titulo: 'O app está de cara nova',
@@ -17,6 +17,12 @@ const passos: { icone: LucideIcon; titulo: string; texto: string }[] = [
     icone: Car,
     titulo: 'Reserve em segundos',
     texto: 'Toque em "Reservar", escolha o dia e use "Manhã", "Tarde" ou "Dia todo". O app já mostra quais carros estão livres.',
+  },
+  {
+    icone: CalendarPlus,
+    titulo: 'Salve a reserva na sua agenda',
+    texto: 'Depois de reservar, toque em "Outlook / Teams". O compromisso abre preenchido, é só salvar. Também funciona com o Google.',
+    destaque: 'Outlook / Teams',
   },
   {
     icone: CalendarDays,
@@ -49,19 +55,20 @@ export function NovidadesProvider({ children }: { children: ReactNode }) {
     setAberto(true);
   }, []);
 
-  const { icone: Icone, titulo, texto } = passos[passo];
+  const { icone: Icone, titulo, texto, destaque } = passos[passo];
   const ultimo = passo === passos.length - 1;
 
   return (
     <Ctx.Provider value={abrir}>
       {children}
       <Modal aberto={aberto} titulo="Novidades" onFechar={fechar} largura="max-w-md" compacta>
-        <div className="flex h-36 items-center justify-center overflow-hidden rounded-2xl bg-sicoob-noite">
+        <div className="flex h-36 flex-col items-center justify-center overflow-hidden rounded-2xl bg-sicoob-noite">
           {passo === 1 ? (
             <Carro key="carro" modelo="Onix" cor="#00AE9D" andando className="w-44 animate-chegar" />
           ) : (
             <Icone key={passo} className="h-14 w-14 animate-surgir text-sicoob-lima" strokeWidth={1.5} aria-hidden="true" />
           )}
+          {destaque && <span className="mt-3 animate-surgir rounded-full bg-sicoob-lima px-4 py-1 text-sm font-semibold text-sicoob-noite" aria-hidden="true">{destaque}</span>}
         </div>
         <div className="min-h-[150px] pt-5" aria-live="polite">
           <h3 className="text-xl font-semibold text-sicoob-escuro">{titulo}</h3>
