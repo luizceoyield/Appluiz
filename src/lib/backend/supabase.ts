@@ -4,7 +4,6 @@ import { ConflitoReservaError, PlacaDuplicadaError, type Backend, type Conta, ty
 
 const PG_SOBREPOSICAO = '23P01'; // constraint EXCLUDE
 const PG_DUPLICADO = '23505';
-const PG_CHECK = '23514';
 const HISTORICO_MAX = 40;
 
 type Tabela = 'veiculos' | 'motoristas' | 'reservas';
@@ -179,7 +178,6 @@ export function criarBackendSupabase(sb: SupabaseClient, sessao: Session): Backe
       try {
         await atualizar('reservas', id, 'concluido', { status: 'concluida', concluida_em: agora() });
       } catch (e) {
-        if (codigo(e) === PG_CHECK) throw new Error('o banco de dados ainda está exigindo KM. Avise Luiz Fabiano, do Setor Decoop');
         throw erroAmigavel(e);
       }
     },
