@@ -30,8 +30,8 @@ export default function Calendario() {
   const { reservas, veiculos, somenteLeitura } = useData();
   const { novaReserva, detalhar } = useReservaAcoes();
   const agora = useAgora();
-  const larga = useMidia('(min-width: 768px)');
-  const cabemSeteDias = useMidia('(min-width: 1100px)');
+  // Abaixo disso, sete colunas com texto cortariam o nome do carro.
+  const larga = useMidia('(min-width: 1100px)');
   const [params, setParams] = useSearchParams();
   const visao: Visao = params.get('visao') === 'semana' ? 'semana' : 'mes';
   const [filtro, setFiltro] = useState('');
@@ -111,7 +111,7 @@ export default function Calendario() {
       <div className="!mt-2 overflow-x-clip">
         <div key={`${visao}-${chaveTela}`} className={sentido === 'frente' ? 'animate-avancar' : sentido === 'tras' ? 'animate-recuar' : ''}>
           {visao === 'semana' ? (
-            <Semana dias={semana} carros={carros} reservas={visiveis} hoje={hoje} larga={cabemSeteDias} onAbrir={(r) => detalhar(r)} onReservar={reservar} />
+            <Semana dias={semana} carros={carros} reservas={visiveis} hoje={hoje} larga={larga} onAbrir={(r) => detalhar(r)} onReservar={reservar} />
           ) : larga ? (
             <MesGrande dia={dia} reservas={visiveis} onDia={setDiaAberto} onAbrir={(r) => detalhar(r)} />
           ) : (
@@ -182,7 +182,7 @@ function DoDia({ dia, reservas, filtro, onAbrir, onReservar }: { dia: Date; rese
   );
 }
 
-/** Mês no celular: um marcador por reserva, sem texto miúdo. Os detalhes ficam na lista abaixo. */
+/** Mês no celular e no tablet: um marcador por reserva, sem texto miúdo. Os detalhes ficam na lista abaixo. */
 function MesCompacto({ dia, reservas, hoje, onDia }: { dia: Date; reservas: Reserva[]; hoje: string; onDia: (d: Date) => void }) {
   const { corDe } = useData();
   const inicio = domingo(new Date(dia.getFullYear(), dia.getMonth(), 1));
