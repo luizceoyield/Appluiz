@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Loader2, Pencil, Plus, Power, RotateCcw } from 'lucide-react';
 import { Modal } from '../components/Modal';
-import { Carro } from '../components/Carro';
+import { Carro, NOME_TIPO, reconhecerTipo } from '../components/Carro';
 import { Placa } from '../components/Placa';
 import { emUso } from '../components/StatusBadge';
 import { useAgora } from '../lib/agora';
@@ -117,6 +117,7 @@ function FormVeiculo({ veiculo, corSugerida, onSalvo, onCancelar }: { veiculo?: 
   const [marca, setMarca] = useState(veiculo?.marca ?? '');
   const [ano, setAno] = useState(veiculo?.ano ? String(veiculo.ano) : '');
   const [cor, setCor] = useState(veiculo?.cor ?? corSugerida);
+  const tipo = reconhecerTipo(modelo);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -147,6 +148,12 @@ function FormVeiculo({ veiculo, corSugerida, onSalvo, onCancelar }: { veiculo?: 
 
   return (
     <form onSubmit={enviar} className="space-y-4">
+      <div className="rounded-2xl bg-nevoa-50 p-4 text-center">
+        <Carro modelo={modelo} cor={cor} className="mx-auto w-44" />
+        <p className="mt-2 text-sm text-nevoa-600" aria-live="polite">
+          {!modelo.trim() ? 'O desenho muda conforme o modelo.' : tipo ? `Reconhecido como ${NOME_TIPO[tipo]}.` : 'Modelo não reconhecido: usamos um desenho comum.'}
+        </p>
+      </div>
       <div className="grid grid-cols-2 gap-4">
         <div>
           <label className="rotulo" htmlFor="placa">Placa *</label>

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Ban, CalendarPlus, Flag, Pencil, Search } from 'lucide-react';
+import { Ban, CalendarPlus, Flag, Pencil, Plus, Search } from 'lucide-react';
 import { ReservasPorDia } from '../components/CartaoReserva';
 import { useReservaAcoes } from '../components/ReservaAcoes';
 import { aguardandoConclusao } from '../components/StatusBadge';
@@ -57,9 +57,13 @@ export default function Reservas() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
-      <h1 className="titulo-pagina">Reservas</h1>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="titulo-pagina">Reservas</h1>
+        {/* No computador, "Nova reserva" já fica no menu lateral. */}
+        {!somenteLeitura && <button className="btn-primario md:hidden" onClick={() => novaReserva()}><Plus className="h-4 w-4" /> Reservar</button>}
+      </div>
 
-      <div className="grid grid-cols-3 rounded-2xl bg-nevoa-100 p-1" role="group" aria-label="Quais reservas mostrar">
+      <div className="grid grid-cols-[1fr_auto_1fr] rounded-2xl bg-nevoa-100 p-1" role="group" aria-label="Quais reservas mostrar">
         {(Object.keys(rotulos) as Aba[]).map((a) => (
           <button
             key={a}
@@ -68,7 +72,7 @@ export default function Reservas() {
               setLimite(POR_VEZ);
               setParams(a === 'proximas' ? {} : { ver: a }, { replace: true });
             }}
-            className={`min-h-11 rounded-xl px-1 text-sm font-semibold transition ${aba === a ? 'bg-white text-sicoob-escuro shadow-sm' : 'text-nevoa-600 hover:text-nevoa-900'}`}
+            className={`min-h-11 whitespace-nowrap rounded-xl px-2 text-sm sm:px-6 font-semibold transition ${aba === a ? 'bg-white text-sicoob-escuro shadow-sm' : 'text-nevoa-600 hover:text-nevoa-900'}`}
           >
             {rotulos[a]}
             {a === 'concluir' && abas.concluir.length > 0 && <span className="num ml-1.5 rounded-full bg-amber-200 px-1.5 py-0.5 text-xs text-amber-900">{abas.concluir.length}</span>}

@@ -145,22 +145,11 @@ export function Layout() {
           </div>
         )}
 
-        <main className="flex-1 px-4 pb-40 pt-5 md:px-8 md:pb-12 md:pt-5">
+        <main className="flex-1 px-4 pb-28 pt-5 md:px-8 md:pb-12 md:pt-5">
           <div key={local.pathname}>
             <Outlet />
           </div>
         </main>
-
-        {/* Botão flutuante (celular), só em Reservas: Início e Calendário têm os próprios, e nos cadastros ele cobriria as ações. */}
-        {!somenteLeitura && local.pathname === '/reservas' && (
-          <button
-            onClick={() => novaReserva()}
-            style={{ marginBottom: 'env(safe-area-inset-bottom, 0px)' }}
-            className="fixed bottom-[84px] right-4 z-40 flex h-14 items-center justify-center gap-2 rounded-2xl bg-sicoob-acao pl-4 pr-5 font-semibold text-white shadow-elevado transition active:scale-95 md:hidden"
-          >
-            <Plus className="h-6 w-6" /> Reservar
-          </button>
-        )}
 
         {/* Navegação inferior (celular) */}
         <nav

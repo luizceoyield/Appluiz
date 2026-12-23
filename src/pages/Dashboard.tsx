@@ -243,7 +243,7 @@ function Resumo() {
       ) : (
         <div className="mt-4 grid gap-8 lg:grid-cols-2 [&>*]:min-w-0">
           <div>
-            <h3 className="font-semibold text-nevoa-800">{plural(total, 'reserva', 'reservas')} por carro</h3>
+            <h3 className="font-semibold text-nevoa-800">{plural(total, 'reserva', 'reservas')} no mês</h3>
             <ul className="mt-4 space-y-4">
               {porVeiculo.map(({ v, total: n }) => (
                 <li key={v.id}>

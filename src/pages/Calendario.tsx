@@ -31,6 +31,7 @@ export default function Calendario() {
   const { novaReserva, detalhar } = useReservaAcoes();
   const agora = useAgora();
   const larga = useMidia('(min-width: 768px)');
+  const cabemSeteDias = useMidia('(min-width: 1100px)');
   const [params, setParams] = useSearchParams();
   const visao: Visao = params.get('visao') === 'semana' ? 'semana' : 'mes';
   const [filtro, setFiltro] = useState('');
@@ -110,7 +111,7 @@ export default function Calendario() {
       <div className="!mt-2 overflow-x-clip">
         <div key={`${visao}-${chaveTela}`} className={sentido === 'frente' ? 'animate-avancar' : sentido === 'tras' ? 'animate-recuar' : ''}>
           {visao === 'semana' ? (
-            <Semana dias={semana} carros={carros} reservas={visiveis} hoje={hoje} larga={larga} onAbrir={(r) => detalhar(r)} onReservar={reservar} />
+            <Semana dias={semana} carros={carros} reservas={visiveis} hoje={hoje} larga={cabemSeteDias} onAbrir={(r) => detalhar(r)} onReservar={reservar} />
           ) : larga ? (
             <MesGrande dia={dia} reservas={visiveis} onDia={setDiaAberto} onAbrir={(r) => detalhar(r)} />
           ) : (
@@ -281,7 +282,7 @@ function renderEvento(arg: EventContentArg) {
   );
 }
 
-/** Um carro por linha (no celular, um por coluna). Tocar em um espaço vazio inicia a reserva. */
+/** Um carro por linha (em telas estreitas, um por coluna). Tocar em um espaço vazio inicia a reserva. */
 function Semana({ dias, carros, reservas, hoje, larga, onAbrir, onReservar }: {
   dias: Date[];
   carros: Veiculo[];
