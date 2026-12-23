@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { CalendarCheck, Check, Loader2 } from 'lucide-react';
-import { ConflitoReservaError, mensagemErro, sobrepoe } from '../lib/backend';
+import { ConflitoReservaError, mensagemErro, sobrepoe, type DadosReserva } from '../lib/backend';
 import { useData } from '../lib/DataContext';
-import { isoDiaLocal, isoHoraLocal, juntarDataHora, nomeVeiculo } from '../lib/format';
+import { bonito, isoDiaLocal, isoHoraLocal, juntarDataHora, nomeVeiculo } from '../lib/format';
 import { useToast } from '../lib/toast';
 import type { Reserva } from '../lib/types';
 import { ConflitoAlerta } from './ConflitoAlerta';
+import { Carro } from './Carro';
 import { Placa } from './Placa';
 
 export interface PrefillReserva {
@@ -16,26 +17,51 @@ export interface PrefillReserva {
 interface Props {
   reserva?: Reserva; // edição
   prefill?: PrefillReserva;
-  onSalvo: () => void;
+  /** A pessoa mexeu em algum campo. */
+  onAlterar: () => void;
+  onSalvo: (dados: DadosReserva) => void;
   onCancelar: () => void;
 }
 
-export function ReservaForm({ reserva, prefill, onSalvo, onCancelar }: Props) {
-  const { backend, veiculos, motoristas, reservas } = useData();
-  const toast = useToast();
+const ULTIMO_MOTORISTA = 'frota-ultimo-motorista';
 
-  const base = reserva ? new Date(reserva.inicio) : prefill?.data ?? new Date();
-  const baseFim = reserva ? new Date(reserva.fim) : null;
-  const temHora = reserva || (prefill?.data && (prefill.data.getHours() || prefill.data.getMinutes()));
+const ATALHOS = [
+  { nome: 'Manhã', de: '08:00', ate: '12:00' },
+  { nome: 'Tarde', de: '13:00', ate: '18:00' },
+  { nome: 'Dia todo', de: '08:00', ate: '18:00' },
+];
+
+/** Sugere o próximo horário útil: a próxima meia hora de hoje, ou 08:00 de amanhã se já for tarde. */
+function sugerirPeriodo(dia?: Date) {
+  const agora = new Date();
+  const noDia = (d: Date, h: number, m = 0) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m);
+  if (dia && isoDiaLocal(dia) !== isoDiaLocal(agora)) return { ini: noDia(dia, 8), fim: noDia(dia, 12) };
+  const meia = 30 * 60_000;
+  const ini = new Date(Math.max(Math.ceil(agora.getTime() / meia) * meia, noDia(agora, 7).getTime()));
+  if (ini >= noDia(agora, 17) && !dia) {
+    const amanha = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + 1);
+    return { ini: noDia(amanha, 8), fim: noDia(amanha, 12) };
+  }
+  const expediente = noDia(agora, 18);
+  const quatroHoras = new Date(ini.getTime() + 8 * meia);
+  return { ini, fim: ini < noDia(agora, 17) && quatroHoras > expediente ? expediente : quatroHoras };
+}
+
+export function ReservaForm({ reserva, prefill, onAlterar, onSalvo, onCancelar }: Props) {
+  const { backend, veiculos, motoristas, reservas, corDe } = useData();
+  const toast = useToast();
+  const [periodo] = useState(() => (reserva ? { ini: new Date(reserva.inicio), fim: new Date(reserva.fim) } : sugerirPeriodo(prefill?.data)));
 
   const [veiculoId, setVeiculoId] = useState(reserva?.veiculo_id ?? prefill?.veiculoId ?? '');
-  const [motoristaId, setMotoristaId] = useState(reserva?.motorista_id ?? '');
-  const [dataIni, setDataIni] = useState(isoDiaLocal(base));
-  const [horaIni, setHoraIni] = useState(temHora ? isoHoraLocal(base) : '08:00');
-  const [dataFim, setDataFim] = useState(isoDiaLocal(baseFim ?? base));
-  const [horaFim, setHoraFim] = useState(
-    baseFim ? isoHoraLocal(baseFim) : temHora ? isoHoraLocal(new Date(base.getTime() + 3600_000)) : '12:00',
-  );
+  const [motoristaId, setMotoristaId] = useState(() => {
+    if (reserva) return reserva.motorista_id;
+    const ultimo = localStorage.getItem(ULTIMO_MOTORISTA);
+    return motoristas.some((m) => m.id === ultimo && m.ativo) ? ultimo! : '';
+  });
+  const [dataIni, setDataIni] = useState(isoDiaLocal(periodo.ini));
+  const [horaIni, setHoraIni] = useState(isoHoraLocal(periodo.ini));
+  const [dataFim, setDataFim] = useState(isoDiaLocal(periodo.fim));
+  const [horaFim, setHoraFim] = useState(isoHoraLocal(periodo.fim));
   const [destino, setDestino] = useState(reserva?.destino ?? '');
   const [finalidade, setFinalidade] = useState(reserva?.finalidade ?? '');
   const [salvando, setSalvando] = useState(false);
@@ -77,19 +103,18 @@ export function ReservaForm({ reserva, prefill, onSalvo, onCancelar }: Props) {
     setSalvando(true);
     setErro(null);
     try {
-      await backend.salvarReserva(
-        {
-          veiculo_id: veiculoId,
-          motorista_id: motoristaId,
-          inicio,
-          fim,
-          destino: destino.trim() || null,
-          finalidade: finalidade.trim() || null,
-        },
-        reserva?.id,
-      );
-      toast('sucesso', reserva ? 'Reserva atualizada.' : 'Reserva gravada com sucesso.');
-      onSalvo();
+      const dados = {
+        veiculo_id: veiculoId,
+        motorista_id: motoristaId,
+        inicio,
+        fim,
+        destino: destino.trim() || null,
+        finalidade: finalidade.trim() || null,
+      };
+      await backend.salvarReserva(dados, reserva?.id);
+      localStorage.setItem(ULTIMO_MOTORISTA, motoristaId);
+      if (reserva) toast('sucesso', 'Reserva atualizada.');
+      onSalvo(dados);
     } catch (err) {
       if (err instanceof ConflitoReservaError) setConflitosServidor(err.conflitos);
       else setErro(`Não foi possível salvar: ${mensagemErro(err)}. Seus dados continuam no formulário.`);
@@ -99,22 +124,44 @@ export function ReservaForm({ reserva, prefill, onSalvo, onCancelar }: Props) {
   }
 
   return (
-    <form onSubmit={enviar} className="space-y-4">
+    <form onSubmit={enviar} onChange={onAlterar} className="space-y-5">
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Horários prontos">
+        {ATALHOS.map((a) => {
+          const ativo = horaIni === a.de && horaFim === a.ate && dataFim === dataIni;
+          return (
+            <button
+              key={a.nome}
+              type="button"
+              aria-pressed={ativo}
+              className={ativo ? 'chip-ativo' : 'chip-inativo'}
+              onClick={() => {
+                setHoraIni(a.de);
+                setHoraFim(a.ate);
+                setDataFim(dataIni);
+                onAlterar();
+              }}
+            >
+              {a.nome}
+            </button>
+          );
+        })}
+      </div>
+
       <div className="grid grid-cols-2 gap-4">
         <div className="min-w-0">
-          <label className="rotulo" htmlFor="dataIni">Data de saída *</label>
+          <label className="rotulo" htmlFor="dataIni">Dia da saída *</label>
           <input id="dataIni" type="date" className="campo" required value={dataIni} onChange={(e) => setDataIni(e.target.value)} />
         </div>
         <div className="min-w-0">
-          <label className="rotulo" htmlFor="horaIni">Hora início *</label>
+          <label className="rotulo" htmlFor="horaIni">Saída às *</label>
           <input id="horaIni" type="time" className="campo" required value={horaIni} onChange={(e) => setHoraIni(e.target.value)} />
         </div>
         <div className="min-w-0">
-          <label className="rotulo" htmlFor="dataFim">Data de retorno *</label>
+          <label className="rotulo" htmlFor="dataFim">Dia do retorno *</label>
           <input id="dataFim" type="date" className="campo" required min={dataIni} value={dataFim} onChange={(e) => setDataFim(e.target.value)} />
         </div>
         <div className="min-w-0">
-          <label className="rotulo" htmlFor="horaFim">Hora fim *</label>
+          <label className="rotulo" htmlFor="horaFim">Retorno às *</label>
           <input id="horaFim" type="time" className="campo" required value={horaFim} onChange={(e) => setHoraFim(e.target.value)} />
         </div>
       </div>
@@ -133,19 +180,20 @@ export function ReservaForm({ reserva, prefill, onSalvo, onCancelar }: Props) {
             return (
               <label
                 key={v.id}
-                className={`relative flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition focus-within:ring-2 focus-within:ring-sicoob-turquesa ${
-                  escolhido ? 'border-sicoob-turquesa bg-sicoob-turquesa-claro/60' : 'border-nevoa-200 hover:border-nevoa-300'
+                className={`relative flex cursor-pointer items-center gap-3 rounded-2xl border-2 p-3 transition-colors duration-300 focus-within:ring-2 focus-within:ring-sicoob-acao focus-within:ring-offset-2 ${
+                  !livre ? 'border-red-200 bg-red-50' : escolhido ? 'border-sicoob-acao bg-sicoob-turquesa-claro' : 'border-nevoa-200 hover:border-nevoa-300'
                 }`}
               >
                 <input type="radio" name="veiculo" required value={v.id} checked={escolhido} onChange={() => setVeiculoId(v.id)} className="absolute inset-0 cursor-pointer opacity-0" />
-                <Placa placa={v.placa} tamanho="sm" />
+                <Carro modelo={v.modelo} cor={corDe(v.id)} className={`w-20 shrink-0 transition-opacity duration-300 ${livre ? '' : 'opacity-40'}`} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold text-nevoa-900">{nomeVeiculo(v)}</span>
+                  <span className="block text-sm font-semibold text-nevoa-900">{nomeVeiculo(v)}</span>
+                  <Placa placa={v.placa} tamanho="sm" />
                   {!intervaloInvalido && (
-                    <span className={`text-xs font-semibold ${livre ? 'text-[#4d7a0c]' : 'text-red-700'}`}>{livre ? 'Livre neste horário' : 'Ocupado neste horário'}</span>
+                    <span className={`mt-1 block text-xs font-semibold transition-colors duration-300 ${livre ? 'text-sicoob-livre' : 'text-red-700'}`}>{livre ? 'Livre' : 'Ocupado'} neste horário</span>
                   )}
                 </span>
-                {escolhido && <Check className="h-5 w-5 shrink-0 text-[#00766b]" />}
+                {escolhido && <Check className={`h-5 w-5 shrink-0 ${livre ? 'text-sicoob-acao' : 'text-red-700'}`} strokeWidth={3} />}
               </label>
             );
           })}
@@ -161,13 +209,13 @@ export function ReservaForm({ reserva, prefill, onSalvo, onCancelar }: Props) {
           <select id="motorista" className="campo" required value={motoristaId} onChange={(e) => setMotoristaId(e.target.value)}>
             <option value="">Selecione…</option>
             {motoristasAtivos.map((m) => (
-              <option key={m.id} value={m.id}>{m.nome} — {m.cargo}</option>
+              <option key={m.id} value={m.id}>{bonito(m.nome)}</option>
             ))}
           </select>
         </div>
         <div className="sm:col-span-2">
           <label className="rotulo" htmlFor="destino">Destino</label>
-          <input id="destino" className="campo" placeholder="Ex.: Agência de Jaru" value={destino} onChange={(e) => setDestino(e.target.value)} />
+          <input id="destino" className="campo" placeholder="Ex.: Agência de Jaru" autoComplete="off" value={destino} onChange={(e) => setDestino(e.target.value)} />
         </div>
         <div className="sm:col-span-2">
           <label className="rotulo" htmlFor="finalidade">Finalidade</label>
@@ -177,11 +225,11 @@ export function ReservaForm({ reserva, prefill, onSalvo, onCancelar }: Props) {
 
       {erro && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{erro}</p>}
 
-      <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+      <div className="sticky bottom-[calc(var(--pe)*-1)] z-10 -mx-5 -mb-[var(--pe)] flex gap-2 border-t border-nevoa-200 bg-white px-5 pb-[var(--pe)] pt-3 sm:-mx-6 sm:justify-end sm:px-6">
         <button type="button" className="btn-secundario" onClick={onCancelar}>Cancelar</button>
-        <button type="submit" className="btn-primario" disabled={salvando || ocupado || intervaloInvalido}>
+        <button type="submit" className="btn-primario flex-1 py-3 sm:flex-none" disabled={salvando || ocupado || intervaloInvalido}>
           {salvando ? <Loader2 className="h-4 w-4 animate-spin" /> : <CalendarCheck className="h-4 w-4" />}
-          {reserva ? 'Salvar alterações' : 'Confirmar reserva'}
+          {reserva ? 'Salvar alterações' : 'Reservar'}
         </button>
       </div>
     </form>

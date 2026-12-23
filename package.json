@@ -11,6 +11,7 @@
     "build:claude": "tsc -b && vite build --mode claude && node scripts/montar-artifact.mjs"
   },
   "dependencies": {
+    "@formkit/auto-animate": "0.11.0",
     "@fullcalendar/core": "6.1.15",
     "@fullcalendar/daygrid": "6.1.15",
     "@fullcalendar/interaction": "6.1.15",

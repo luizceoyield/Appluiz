@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, CalendarCheck, CalendarDays, Car, LogOut, Sparkles, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarDays, Car, Sparkles, type LucideIcon } from 'lucide-react';
 import { useData } from '../lib/DataContext';
+import { Carro } from './Carro';
 import { Modal } from './Modal';
 
 /** Troque a versão para mostrar o tutorial de novo, uma vez por pessoa, em uma próxima atualização. */
@@ -9,28 +10,18 @@ const VERSAO = '2026-12-foco-em-reservas';
 const passos: { icone: LucideIcon; titulo: string; texto: string }[] = [
   {
     icone: Sparkles,
-    titulo: 'O app foi atualizado',
-    texto: 'Agora ele é focado em reservar carros. Suas reservas, veículos e motoristas continuam todos aqui. Veja o que mudou.',
+    titulo: 'O app está de cara nova',
+    texto: 'Agora ele é focado em reservar carros, e você não precisa mais informar KM. Suas reservas, veículos e motoristas continuam todos aqui.',
   },
   {
     icone: Car,
-    titulo: 'Reserve vendo o que está livre',
-    texto: 'Em "Nova reserva", escolha primeiro o dia e a hora. O app mostra na hora quais carros estão livres e quais estão ocupados.',
+    titulo: 'Reserve em segundos',
+    texto: 'Toque em "Reservar", escolha o dia e use "Manhã", "Tarde" ou "Dia todo". O app já mostra quais carros estão livres.',
   },
   {
     icone: CalendarDays,
-    titulo: 'Nome do carro no calendário',
-    texto: 'Cada reserva mostra o nome do carro junto com a placa. Toque em um dia para ver quem reservou e quais carros estão livres.',
-  },
-  {
-    icone: CalendarCheck,
-    titulo: 'Sem controle de KM',
-    texto: 'Você não precisa mais informar quilometragem. Quando devolver o carro, é só tocar em "Concluir" na aba Reservas.',
-  },
-  {
-    icone: LogOut,
-    titulo: 'Sua conta fica em Motoristas',
-    texto: 'Para sair da conta, abra a aba Motoristas. O app pede uma confirmação antes. Lá você também pode rever este tutorial.',
+    titulo: 'Compare os carros na semana',
+    texto: 'No Calendário, a visão "Semana" mostra os carros lado a lado. Para sair da conta ou rever este tutorial, vá em Motoristas.',
   },
 ];
 
@@ -65,10 +56,14 @@ export function NovidadesProvider({ children }: { children: ReactNode }) {
     <Ctx.Provider value={abrir}>
       {children}
       <Modal aberto={aberto} titulo="Novidades" onFechar={fechar} largura="max-w-md" compacta>
-        <div className="flex h-36 items-center justify-center rounded-2xl bg-sicoob-noite">
-          <Icone className="h-14 w-14 text-sicoob-lima" strokeWidth={1.5} aria-hidden="true" />
+        <div className="flex h-36 items-center justify-center overflow-hidden rounded-2xl bg-sicoob-noite">
+          {passo === 1 ? (
+            <Carro key="carro" modelo="Onix" cor="#00AE9D" andando className="w-44 animate-chegar" />
+          ) : (
+            <Icone key={passo} className="h-14 w-14 animate-surgir text-sicoob-lima" strokeWidth={1.5} aria-hidden="true" />
+          )}
         </div>
-        <div className="min-h-[136px] pt-5" aria-live="polite">
+        <div className="min-h-[150px] pt-5" aria-live="polite">
           <h3 className="text-xl font-semibold text-sicoob-escuro">{titulo}</h3>
           <p className="mt-2 leading-relaxed text-nevoa-700">{texto}</p>
         </div>

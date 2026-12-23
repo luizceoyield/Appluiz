@@ -1,143 +1,112 @@
 import { useMemo, useState } from 'react';
-import { useLocation } from 'react-router-dom';
-import { Ban, Flag, Pencil, Plus } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { Ban, CalendarPlus, Flag, Pencil, Search } from 'lucide-react';
+import { ReservasPorDia } from '../components/CartaoReserva';
 import { useReservaAcoes } from '../components/ReservaAcoes';
-import { Placa } from '../components/Placa';
-import { aguardandoConclusao, StatusBadge } from '../components/StatusBadge';
+import { aguardandoConclusao } from '../components/StatusBadge';
 import { useAgora } from '../lib/agora';
 import { useData } from '../lib/DataContext';
-import { fmtPeriodo, nomeVeiculo } from '../lib/format';
+import { nomeVeiculo } from '../lib/format';
 import type { Reserva } from '../lib/types';
 
-const filtros = {
-  todas: 'Todas',
-  futuras: 'Agendadas',
-  pendentes: 'Aguardando conclusão',
-  concluida: 'Concluídas',
-  cancelada: 'Canceladas',
-} as const;
-type Filtro = keyof typeof filtros;
+type Aba = 'proximas' | 'concluir' | 'historico';
+const POR_VEZ = 20;
+const semAcento = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 export default function Reservas() {
-  const { reservas, veiculos, veiculoPorId, motoristaPorId, somenteLeitura } = useData();
+  const { reservas, veiculos, veiculoPorId, motoristaPorId, somenteLeitura, carregando } = useData();
   const { novaReserva, detalhar, concluir, editar, cancelar } = useReservaAcoes();
   const agora = useAgora();
-  const { search } = useLocation();
-  const [filtro, setFiltro] = useState<Filtro>(() => (new URLSearchParams(search).get('filtro') === 'pendentes' ? 'pendentes' : 'todas'));
+  const [params, setParams] = useSearchParams();
+  const pedida = params.get('ver');
+  const aba: Aba = pedida === 'concluir' || pedida === 'historico' ? pedida : 'proximas';
   const [veiculoId, setVeiculoId] = useState('');
   const [busca, setBusca] = useState('');
+  const [limite, setLimite] = useState(POR_VEZ);
 
-  const lista = useMemo(() => {
-    const termo = busca.trim().toLowerCase();
-    return reservas
-      .filter((r) => {
-        if (veiculoId && r.veiculo_id !== veiculoId) return false;
-        if (filtro === 'futuras' && !(r.status === 'agendada' && !aguardandoConclusao(r, agora))) return false;
-        if (filtro === 'pendentes' && !aguardandoConclusao(r, agora)) return false;
-        if ((filtro === 'concluida' || filtro === 'cancelada') && r.status !== filtro) return false;
-        if (!termo) return true;
-        const texto = [nomeVeiculo(veiculoPorId.get(r.veiculo_id)), veiculoPorId.get(r.veiculo_id)?.placa, motoristaPorId.get(r.motorista_id)?.nome, r.destino, r.finalidade]
-          .join(' ')
-          .toLowerCase();
-        return texto.includes(termo);
-      })
-      .sort((a, b) => b.inicio.localeCompare(a.inicio));
-  }, [reservas, filtro, veiculoId, busca, veiculoPorId, motoristaPorId, agora]);
+  const abas = useMemo(() => {
+    const termo = semAcento(busca.trim());
+    const passa = (r: Reserva) => {
+      if (veiculoId && r.veiculo_id !== veiculoId) return false;
+      if (!termo) return true;
+      const v = veiculoPorId.get(r.veiculo_id);
+      return semAcento([nomeVeiculo(v), v?.placa, motoristaPorId.get(r.motorista_id)?.nome, r.destino, r.finalidade].join(' ')).includes(termo);
+    };
+    const lista = reservas.filter(passa);
+    const crescente = (a: Reserva, b: Reserva) => a.inicio.localeCompare(b.inicio);
+    return {
+      proximas: lista.filter((r) => r.status === 'agendada' && !aguardandoConclusao(r, agora)).sort(crescente),
+      concluir: lista.filter((r) => aguardandoConclusao(r, agora)).sort(crescente),
+      historico: lista.filter((r) => r.status !== 'agendada').sort((a, b) => crescente(b, a)),
+    };
+  }, [reservas, veiculoId, busca, veiculoPorId, motoristaPorId, agora]);
+
+  const lista = abas[aba];
+  const filtrando = Boolean(busca.trim() || veiculoId);
 
   const acoes = (r: Reserva) =>
-    r.status === 'agendada' && !somenteLeitura && (
-      <div className="flex gap-1.5" onClick={(e) => e.stopPropagation()}>
-        <button className="btn-destaque px-2.5 py-1.5 text-xs" onClick={() => concluir(r)}><Flag className="h-3.5 w-3.5" /> Concluir</button>
-        <button className="btn-secundario px-2.5 py-1.5 text-xs" onClick={() => editar(r)} aria-label="Editar"><Pencil className="h-3.5 w-3.5" /></button>
-        <button className="btn-secundario px-2.5 py-1.5 text-xs text-red-600" onClick={() => cancelar(r)} aria-label="Cancelar"><Ban className="h-3.5 w-3.5" /></button>
-      </div>
-    );
+    r.status === 'agendada' && !somenteLeitura ? (
+      <>
+        {new Date(r.inicio) <= agora && <button className="btn-primario" onClick={() => concluir(r)}><Flag className="h-4 w-4" /> Concluir</button>}
+        <button className="btn-secundario" onClick={() => editar(r)}><Pencil className="h-4 w-4" /> Editar</button>
+        <button className="btn-secundario text-red-700" onClick={() => cancelar(r)}><Ban className="h-4 w-4" /> Cancelar</button>
+      </>
+    ) : undefined;
+
+  const rotulos: Record<Aba, string> = { proximas: 'Próximas', concluir: 'A concluir', historico: 'Histórico' };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="eyebrow">Agenda</p>
-          <h1 className="titulo-pagina">Reservas</h1>
-          <p className="text-sm text-nevoa-500">Agendadas, em andamento e histórico completo</p>
-        </div>
-        {!somenteLeitura && <button className="btn-primario shrink-0 self-start whitespace-nowrap" onClick={() => novaReserva()}><Plus className="h-4 w-4" /> Nova reserva</button>}
+    <div className="mx-auto max-w-3xl space-y-5">
+      <h1 className="titulo-pagina">Reservas</h1>
+
+      <div className="grid grid-cols-3 rounded-2xl bg-nevoa-100 p-1" role="group" aria-label="Quais reservas mostrar">
+        {(Object.keys(rotulos) as Aba[]).map((a) => (
+          <button
+            key={a}
+            aria-pressed={aba === a}
+            onClick={() => {
+              setLimite(POR_VEZ);
+              setParams(a === 'proximas' ? {} : { ver: a }, { replace: true });
+            }}
+            className={`min-h-11 rounded-xl px-1 text-sm font-semibold transition ${aba === a ? 'bg-white text-sicoob-escuro shadow-sm' : 'text-nevoa-600 hover:text-nevoa-900'}`}
+          >
+            {rotulos[a]}
+            {a === 'concluir' && abas.concluir.length > 0 && <span className="num ml-1.5 rounded-full bg-amber-200 px-1.5 py-0.5 text-xs text-amber-900">{abas.concluir.length}</span>}
+          </button>
+        ))}
       </div>
 
-      <div className="card space-y-3 p-4">
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {(Object.keys(filtros) as Filtro[]).map((f) => (
-            <button
-              key={f}
-              onClick={() => setFiltro(f)}
-              className={`whitespace-nowrap ${filtro === f ? 'chip-ativo' : 'chip-inativo'}`}
-            >
-              {filtros[f]}
-            </button>
-          ))}
+      <div className="grid gap-2 sm:grid-cols-[1fr_220px]">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-nevoa-500" />
+          <input type="search" className="campo pl-10" aria-label="Buscar nesta lista" placeholder="Motorista ou destino" value={busca} onChange={(e) => setBusca(e.target.value)} />
         </div>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <input className="campo" id="busca" placeholder="Buscar carro, motorista ou destino" value={busca} onChange={(e) => setBusca(e.target.value)} />
-          <select className="campo" value={veiculoId} onChange={(e) => setVeiculoId(e.target.value)}>
-            <option value="">Todos os veículos</option>
-            {veiculos.map((v) => <option key={v.id} value={v.id}>{nomeVeiculo(v)} — {v.placa}</option>)}
-          </select>
-        </div>
+        <select className="campo" aria-label="Carro" value={veiculoId} onChange={(e) => setVeiculoId(e.target.value)}>
+          <option value="">Todos os carros</option>
+          {veiculos.map((v) => <option key={v.id} value={v.id}>{nomeVeiculo(v)} · {v.placa}</option>)}
+        </select>
       </div>
 
-      {lista.length === 0 ? (
-        <p className="card p-10 text-center text-sm text-nevoa-400">Nenhuma reserva encontrada.</p>
-      ) : (
+      {lista.length > 0 ? (
         <>
-          {/* Celular e tablet: cartões */}
-          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:hidden">
-            {lista.map((r) => (
-              <li key={r.id} className="card-interativo cursor-pointer p-4" onClick={() => detalhar(r, true)}>
-                <div className="flex items-start justify-between gap-2">
-                  <Placa placa={veiculoPorId.get(r.veiculo_id)?.placa} />
-                  <StatusBadge reserva={r} />
-                </div>
-                <p className="mt-2 truncate font-semibold text-sicoob-escuro">{nomeVeiculo(veiculoPorId.get(r.veiculo_id))}</p>
-                <p className="text-sm text-nevoa-700">{motoristaPorId.get(r.motorista_id)?.nome}</p>
-                <p className="break-words text-xs text-nevoa-500">{fmtPeriodo(r.inicio, r.fim)}{r.destino ? ` · ${r.destino}` : ''}</p>
-                {r.status === 'agendada' && !somenteLeitura && <div className="mt-3">{acoes(r)}</div>}
-              </li>
-            ))}
-          </ul>
-
-          {/* Telas largas: tabela */}
-          <div className="card hidden overflow-x-auto 2xl:block">
-            <table className="w-full whitespace-nowrap text-sm">
-              <thead className="bg-nevoa-50 text-left text-[11px] uppercase tracking-[0.1em] text-nevoa-500">
-                <tr>
-                  <th className="px-3 py-3">Veículo</th>
-                  <th className="px-3 py-3">Motorista</th>
-                  <th className="px-3 py-3">Período</th>
-                  <th className="px-3 py-3">Destino</th>
-                  <th className="px-3 py-3">Status</th>
-                  <th className="px-3 py-3">Ações</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-nevoa-100">
-                {lista.map((r) => (
-                  <tr key={r.id} className="cursor-pointer transition hover:bg-sicoob-turquesa-claro/40" onClick={() => detalhar(r, true)}>
-                    <td className="px-3 py-3">
-                      <span className="flex flex-col items-start gap-1">
-                        <Placa placa={veiculoPorId.get(r.veiculo_id)?.placa} tamanho="sm" />
-                        <span className="font-semibold text-sicoob-escuro">{nomeVeiculo(veiculoPorId.get(r.veiculo_id))}</span>
-                      </span>
-                    </td>
-                    <td className="max-w-[170px] truncate px-3 py-3">{motoristaPorId.get(r.motorista_id)?.nome}</td>
-                    <td className="whitespace-nowrap px-3 py-3 text-nevoa-600">{fmtPeriodo(r.inicio, r.fim)}</td>
-                    <td className="max-w-[120px] truncate px-3 py-3 text-nevoa-600" title={r.destino ?? undefined}>{r.destino ?? '—'}</td>
-                    <td className="px-3 py-3"><StatusBadge reserva={r} /></td>
-                    <td className="px-3 py-3">{acoes(r)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ReservasPorDia key={aba} lista={lista.slice(0, limite)} onAbrir={(r) => detalhar(r, true)} acoes={acoes} />
+          {lista.length > limite && (
+            <button className="btn-secundario w-full" onClick={() => setLimite(limite + POR_VEZ)}>Mostrar mais {Math.min(POR_VEZ, lista.length - limite)}</button>
+          )}
         </>
+      ) : (
+        <div className="py-12 text-center">
+          <p className="font-semibold text-sicoob-escuro">
+            {carregando ? 'Carregando…' : filtrando ? 'Nada encontrado nesta lista' : aba === 'proximas' ? 'Nenhuma reserva marcada' : aba === 'concluir' ? 'Tudo em dia' : 'O histórico ainda está vazio'}
+          </p>
+          {!carregando && filtrando ? (
+            <button className="btn-secundario mt-4" onClick={() => { setBusca(''); setVeiculoId(''); }}>Limpar busca</button>
+          ) : (
+            !carregando && aba === 'proximas' && !somenteLeitura && (
+              <button className="btn-primario mt-4" onClick={() => novaReserva()}><CalendarPlus className="h-4 w-4" /> Reservar um carro</button>
+            )
+          )}
+        </div>
       )}
     </div>
   );

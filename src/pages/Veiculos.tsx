@@ -1,19 +1,20 @@
 import { useState, type FormEvent } from 'react';
-import { Car, Loader2, Pencil, Plus, Power, RotateCcw } from 'lucide-react';
+import { Loader2, Pencil, Plus, Power, RotateCcw } from 'lucide-react';
 import { Modal } from '../components/Modal';
+import { Carro } from '../components/Carro';
 import { Placa } from '../components/Placa';
+import { emUso } from '../components/StatusBadge';
 import { useAgora } from '../lib/agora';
 import { useConfirmar } from '../components/Confirmar';
 import { mensagemErro, PlacaDuplicadaError } from '../lib/backend';
+import { CORES_VEICULO } from '../lib/cores';
 import { useData } from '../lib/DataContext';
+import { nomeVeiculo } from '../lib/format';
 import { useToast } from '../lib/toast';
 import type { Veiculo } from '../lib/types';
 
-/** Cores para identificar cada veículo no calendário (tons da paleta Sicoob). */
-const CORES = ['#00AE9D', '#003641', '#7DB61C', '#A8B000', '#49479D', '#0E7C86', '#5B8C1A', '#D97706', '#64748B', '#B91C1C'];
-
 export default function Veiculos() {
-  const { backend, veiculos, reservas, recarregar, somenteLeitura } = useData();
+  const { backend, veiculos, reservas, recarregar, somenteLeitura, corDe } = useData();
   const toast = useToast();
   const confirmar = useConfirmar();
   const agora = useAgora();
@@ -28,7 +29,7 @@ export default function Veiculos() {
       const aviso = futuras ? `\n\nAtenção: este veículo tem ${futuras} reserva(s) agendada(s), que continuarão valendo.` : '';
       const ok = await confirmar({
         titulo: 'Desativar veículo',
-        mensagem: `Desativar ${v.placa}? O histórico é mantido e é possível reativar depois.${aviso}`,
+        mensagem: `Desativar ${nomeVeiculo(v)} (${v.placa})? O histórico é mantido e é possível reativar depois.${aviso}`,
         confirmar: 'Desativar',
         perigo: true,
       });
@@ -44,84 +45,58 @@ export default function Veiculos() {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="eyebrow">Cadastro</p>
-          <h1 className="titulo-pagina">Veículos</h1>
-          <p className="text-sm text-nevoa-500">{veiculos.filter((v) => v.ativo).length} ativos na frota</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2 whitespace-nowrap text-xs text-nevoa-600">
-            <input type="checkbox" checked={mostrarInativos} onChange={(e) => setMostrarInativos(e.target.checked)} /> Mostrar inativos
-          </label>
-          {!somenteLeitura && <button className="btn-primario" onClick={() => setEditando('novo')}><Plus className="h-4 w-4" /> Novo veículo</button>}
-        </div>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="titulo-pagina">Veículos</h1>
+        {!somenteLeitura && lista.length > 0 && <button className="btn-secundario" onClick={() => setEditando('novo')}><Plus className="h-4 w-4" /> Novo veículo</button>}
       </div>
 
       {lista.length === 0 ? (
-        <div className="card flex flex-col items-center gap-3 p-10 text-center">
-          <span className="rounded-2xl bg-sicoob-turquesa-claro p-3 text-sicoob-escuro"><Car className="h-6 w-6" /></span>
-          <p className="text-sm text-nevoa-500">Nenhum veículo cadastrado ainda.</p>
-          {!somenteLeitura && <button className="btn-primario" onClick={() => setEditando('novo')}><Plus className="h-4 w-4" /> Cadastrar o primeiro veículo</button>}
+        <div className="py-12 text-center">
+          <p className="font-semibold text-sicoob-escuro">Nenhum veículo cadastrado</p>
+          {!somenteLeitura && <button className="btn-primario mt-4" onClick={() => setEditando('novo')}><Plus className="h-4 w-4" /> Cadastrar veículo</button>}
         </div>
       ) : (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,230px),1fr))] gap-4">
+        <ul className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
           {lista.map((v) => {
-            const emUsoAgora = reservas.some(
-              (r) => r.veiculo_id === v.id && r.status === 'agendada' && new Date(r.inicio) <= agora && new Date(r.fim) > agora,
-            );
+            const ocupado = reservas.some((r) => r.veiculo_id === v.id && emUso(r, agora));
+            const situacao = !v.ativo ? ['Inativo', 'text-nevoa-600'] : ocupado ? ['Em uso agora', 'text-sicoob-acao-2'] : ['Livre agora', 'text-sicoob-livre'];
             return (
-              <div key={v.id} className={`card-interativo overflow-hidden ${v.ativo ? '' : 'opacity-60'}`}>
-                <div className="relative flex h-24 items-center justify-center overflow-hidden" style={{ background: v.cor }}>
-                  <svg className="absolute -right-4 -top-6 h-28 w-28 opacity-15" viewBox="0 0 100 100" aria-hidden="true">
-                    <path d="M0 0 L50 86 L100 0 Z" fill="#fff" />
-                  </svg>
-                  <div>
-                    <Placa placa={v.placa} tamanho="lg" />
-                  </div>
+              <li key={v.id} className="card flex flex-col p-5">
+                <Carro modelo={v.modelo} cor={corDe(v.id)} className={`mx-auto w-full max-w-[230px] ${v.ativo ? '' : 'opacity-40 grayscale'}`} />
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-display text-lg font-semibold text-sicoob-escuro">{nomeVeiculo(v)}</h2>
+                  <Placa placa={v.placa} />
                 </div>
-                <div className="flex items-start gap-3 p-4">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-display font-semibold text-nevoa-900">{[v.marca, v.modelo].filter(Boolean).join(' ')}</p>
-                    <p className="text-xs text-nevoa-500">{v.ano ?? 'Ano não informado'}</p>
-                    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                      {!v.ativo ? (
-                        <span className="text-xs font-semibold text-nevoa-500">Inativo</span>
-                      ) : emUsoAgora ? (
-                        <span className="flex items-center gap-1.5 whitespace-nowrap text-xs font-semibold text-[#00766b]"><span className="h-1.5 w-1.5 rounded-full bg-sicoob-turquesa" /> Em uso</span>
-                      ) : (
-                        <span className="flex items-center gap-1.5 whitespace-nowrap text-xs font-semibold text-[#4d7a0c]"><span className="h-1.5 w-1.5 rounded-full bg-sicoob-verde" /> Livre</span>
-                      )}
-                    </div>
+                <p className="mt-1 text-sm text-nevoa-600">
+                  <span className={`font-semibold ${situacao[1]}`}>{situacao[0]}</span>
+                  {v.ano ? ` · ${v.ano}` : ''}
+                </p>
+                {!somenteLeitura && (
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <button className="btn-secundario flex-1" onClick={() => setEditando(v)}><Pencil className="h-4 w-4" /> Editar</button>
+                    <button className="btn-secundario flex-1" onClick={() => alternarAtivo(v)}>
+                      {v.ativo ? <Power className="h-4 w-4" /> : <RotateCcw className="h-4 w-4" />} {v.ativo ? 'Desativar' : 'Reativar'}
+                    </button>
                   </div>
-                  {!somenteLeitura && (
-                    <div className="flex gap-1">
-                      <button className="rounded-lg p-2 text-nevoa-500 transition hover:bg-nevoa-100 hover:text-nevoa-900" onClick={() => setEditando(v)} aria-label="Editar">
-                        <Pencil className="h-4 w-4" />
-                      </button>
-                      <button
-                        className="rounded-lg p-2 text-nevoa-500 transition hover:bg-nevoa-100 hover:text-nevoa-900"
-                        onClick={() => alternarAtivo(v)}
-                        aria-label={v.ativo ? 'Desativar' : 'Reativar'}
-                        title={v.ativo ? 'Desativar' : 'Reativar'}
-                      >
-                        {v.ativo ? <Power className="h-4 w-4" /> : <RotateCcw className="h-4 w-4" />}
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
+                )}
+              </li>
             );
           })}
-        </div>
+        </ul>
+      )}
+
+      {veiculos.some((v) => !v.ativo) && (
+        <label className="flex min-h-11 w-fit items-center gap-2.5 text-sm text-nevoa-700">
+          <input type="checkbox" className="h-5 w-5 accent-sicoob-acao" checked={mostrarInativos} onChange={(e) => setMostrarInativos(e.target.checked)} /> Mostrar inativos
+        </label>
       )}
 
       <Modal aberto={editando !== null} titulo={editando === 'novo' ? 'Novo veículo' : 'Editar veículo'} onFechar={() => setEditando(null)}>
         {editando !== null && (
           <FormVeiculo
             veiculo={editando === 'novo' ? undefined : editando}
-            corSugerida={CORES[veiculos.length % CORES.length]}
+            corSugerida={CORES_VEICULO.find((c) => !veiculos.some((v) => v.cor === c)) ?? CORES_VEICULO[0]}
             onSalvo={() => {
               setEditando(null);
               recarregar();
@@ -196,19 +171,15 @@ function FormVeiculo({ veiculo, corSugerida, onSalvo, onCancelar }: { veiculo?: 
         </p>
       )}
       <div>
-        <span className="rotulo">Cor no calendário</span>
-        <div className="flex flex-wrap gap-2">
-          {CORES.map((c) => (
-            <button
-              type="button"
-              key={c}
-              onClick={() => setCor(c)}
-              className={`h-8 w-8 rounded-full ring-offset-2 ${cor === c ? 'ring-2 ring-sicoob-escuro' : ''}`}
-              style={{ background: c }}
-              aria-label={`Cor ${c}`}
-            />
+        <span className="rotulo">Cor no app</span>
+        <div className="flex flex-wrap gap-1">
+          {[...new Set([...CORES_VEICULO, ...(veiculo ? [veiculo.cor] : [])])].map((c, i) => (
+            <button type="button" key={c} onClick={() => setCor(c)} aria-pressed={cor === c} aria-label={`Cor ${i + 1}`} className="flex h-11 w-11 items-center justify-center rounded-full">
+              <span className={`h-8 w-8 rounded-full ring-offset-2 ${cor === c ? 'ring-2 ring-sicoob-escuro' : ''}`} style={{ background: c }} />
+            </button>
           ))}
         </div>
+        <p className="mt-1 text-sm text-nevoa-600">Se ficar parecida com a de outro carro, o app mostra uma cor diferente.</p>
       </div>
       {erro && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{erro}</p>}
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

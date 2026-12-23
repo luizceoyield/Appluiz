@@ -1,5 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Backend } from './backend';
+import { coresDaFrota } from './cores';
+import { bonito } from './format';
 import type { Motorista, Reserva, Veiculo } from './types';
 
 interface DataState {
@@ -13,7 +15,10 @@ interface DataState {
   online: boolean;
   recarregar: () => Promise<void>;
   veiculoPorId: Map<string, Veiculo>;
+  /** Com o nome pronto para exibir. Para editar, use `motoristas`. */
   motoristaPorId: Map<string, Motorista>;
+  /** Cor de exibição do carro (legível e diferente das outras). */
+  corDe: (veiculoId: string) => string;
 }
 
 const DataContext = createContext<DataState | null>(null);
@@ -44,6 +49,8 @@ export function DataProvider({ backend, somenteLeitura, children }: { backend: B
     [backend],
   );
 
+  const cores = useMemo(() => coresDaFrota(veiculos), [veiculos]);
+
   const valor = useMemo<DataState>(
     () => ({
       backend,
@@ -56,9 +63,10 @@ export function DataProvider({ backend, somenteLeitura, children }: { backend: B
       online,
       recarregar: backend.recarregar,
       veiculoPorId: new Map(veiculos.map((v) => [v.id, v])),
-      motoristaPorId: new Map(motoristas.map((m) => [m.id, m])),
+      motoristaPorId: new Map(motoristas.map((m) => [m.id, { ...m, nome: bonito(m.nome), cargo: bonito(m.cargo) }])),
+      corDe: (id) => cores.get(id) ?? '#003641',
     }),
-    [backend, somenteLeitura, veiculos, motoristas, reservas, carregando, erro, online],
+    [backend, somenteLeitura, cores, veiculos, motoristas, reservas, carregando, erro, online],
   );
 
   return <DataContext.Provider value={valor}>{children}</DataContext.Provider>;

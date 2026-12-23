@@ -1,15 +1,18 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Loader2, LogOut, Pencil, Plus, Power, RotateCcw, Sparkles, Users } from 'lucide-react';
+import { Loader2, LogOut, Pencil, Plus, Power, RotateCcw, Sparkles } from 'lucide-react';
+import { useAutoAnimate } from '@formkit/auto-animate/react';
 import { Modal } from '../components/Modal';
 import { useConfirmar } from '../components/Confirmar';
 import { useNovidades } from '../components/Novidades';
 import { mensagemErro } from '../lib/backend';
 import { useData } from '../lib/DataContext';
+import { bonito } from '../lib/format';
 import { useToast } from '../lib/toast';
 import type { Motorista } from '../lib/types';
 
 export default function Motoristas() {
   const { backend, motoristas, reservas, recarregar, somenteLeitura } = useData();
+  const [listaRef] = useAutoAnimate<HTMLUListElement>({ duration: 220 });
   const reservasPorMotorista = useMemo(() => {
     const m = new Map<string, number>();
     reservas.filter((r) => r.status !== 'cancelada').forEach((r) => m.set(r.motorista_id, (m.get(r.motorista_id) ?? 0) + 1));
@@ -27,7 +30,7 @@ export default function Motoristas() {
       m.ativo &&
       !(await confirmar({
         titulo: 'Desativar motorista',
-        mensagem: `Desativar ${m.nome}? O histórico de reservas é mantido e é possível reativar depois.`,
+        mensagem: `Desativar ${bonito(m.nome)}? O histórico de reservas é mantido e é possível reativar depois.`,
         confirmar: 'Desativar',
         perigo: true,
       }))
@@ -43,72 +46,53 @@ export default function Motoristas() {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="eyebrow">Cadastro</p>
-          <h1 className="titulo-pagina">Motoristas</h1>
-          <p className="text-sm text-nevoa-500">{motoristas.filter((m) => m.ativo).length} ativos</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2 whitespace-nowrap text-xs text-nevoa-600">
-            <input type="checkbox" checked={mostrarInativos} onChange={(e) => setMostrarInativos(e.target.checked)} /> Mostrar inativos
-          </label>
-          {!somenteLeitura && <button className="btn-primario" onClick={() => setEditando('novo')}><Plus className="h-4 w-4" /> Novo motorista</button>}
-        </div>
+    <div className="mx-auto max-w-3xl space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="titulo-pagina">Motoristas</h1>
+        {!somenteLeitura && lista.length > 0 && <button className="btn-secundario" onClick={() => setEditando('novo')}><Plus className="h-4 w-4" /> Novo motorista</button>}
       </div>
 
       {lista.length === 0 ? (
-        <div className="card flex flex-col items-center gap-3 p-10 text-center">
-          <span className="rounded-2xl bg-sicoob-turquesa-claro p-3 text-sicoob-escuro"><Users className="h-6 w-6" /></span>
-          <p className="text-sm text-nevoa-500">Nenhum motorista cadastrado ainda.</p>
-          {!somenteLeitura && <button className="btn-primario" onClick={() => setEditando('novo')}><Plus className="h-4 w-4" /> Cadastrar o primeiro motorista</button>}
+        <div className="py-12 text-center">
+          <p className="font-semibold text-sicoob-escuro">Nenhum motorista cadastrado</p>
+          {!somenteLeitura && <button className="btn-primario mt-4" onClick={() => setEditando('novo')}><Plus className="h-4 w-4" /> Cadastrar motorista</button>}
         </div>
       ) : (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,230px),1fr))] gap-4">
+        <ul ref={listaRef} className="divide-y divide-nevoa-200">
           {lista.map((m) => {
             const total = reservasPorMotorista.get(m.id) ?? 0;
+            const nome = bonito(m.nome);
             return (
-              <div key={m.id} className={`card-interativo p-4 ${m.ativo ? '' : 'opacity-60'}`}>
-                <div className="flex items-center gap-3">
-                  <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-sicoob-escuro font-display text-sm font-bold text-white">
-                    {m.nome.split(' ').filter(Boolean).map((p) => p[0]).slice(0, 2).join('').toUpperCase()}
-                    <span className="absolute -bottom-1 -right-1 h-3.5 w-3.5 rounded-full border-2 border-white bg-sicoob-lima" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-display font-semibold text-nevoa-900">{m.nome}</p>
-                    <p className="truncate text-sm text-nevoa-500">{m.cargo}</p>
-                  </div>
-                  {!somenteLeitura && (
-                    <div className="flex gap-1">
-                      <button className="rounded-lg p-2 text-nevoa-500 transition hover:bg-nevoa-100 hover:text-nevoa-900" onClick={() => setEditando(m)} aria-label="Editar">
-                        <Pencil className="h-4 w-4" />
-                      </button>
-                      <button
-                        className="rounded-lg p-2 text-nevoa-500 transition hover:bg-nevoa-100 hover:text-nevoa-900"
-                        onClick={() => alternarAtivo(m)}
-                        aria-label={m.ativo ? 'Desativar' : 'Reativar'}
-                        title={m.ativo ? 'Desativar' : 'Reativar'}
-                      >
-                        {m.ativo ? <Power className="h-4 w-4" /> : <RotateCcw className="h-4 w-4" />}
-                      </button>
-                    </div>
-                  )}
+              <li key={m.id} className={`flex items-center gap-3 py-4 ${m.ativo ? '' : 'opacity-70'}`}>
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-sicoob-escuro font-display text-sm font-bold text-white" aria-hidden="true">
+                  {nome.split(' ').filter(Boolean).map((p) => p[0]).slice(0, 2).join('').toUpperCase()}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h2 className="font-semibold text-nevoa-900">{nome}</h2>
+                  <p className="text-sm text-nevoa-600">{bonito(m.cargo)}</p>
+                  <p className="num flex flex-wrap items-center gap-x-3 text-sm text-nevoa-600">
+                    {m.telefone && <a className="py-1 font-medium text-sicoob-acao hover:underline" href={`tel:${m.telefone.replace(/[^\d+]/g, '')}`}>{m.telefone}</a>}
+                    <span>{m.ativo ? `${total} ${total === 1 ? 'reserva' : 'reservas'}` : 'Inativo'}</span>
+                  </p>
                 </div>
-                <div className="mt-4 grid grid-cols-2 gap-2 border-t border-nevoa-100 pt-3 text-center">
-                  <div>
-                    <p className="num font-mono text-sm font-semibold text-sicoob-escuro">{total}</p>
-                    <p className="text-[11px] text-nevoa-500">{total === 1 ? 'reserva' : 'reservas'}</p>
+                {!somenteLeitura && (
+                  <div className="flex shrink-0 flex-col gap-1 sm:flex-row">
+                    <button className="btn-secundario px-3" onClick={() => setEditando(m)}><Pencil className="h-4 w-4" /> Editar</button>
+                    <button className="btn px-3 text-nevoa-600 hover:bg-nevoa-100" onClick={() => alternarAtivo(m)}>
+                      {m.ativo ? <Power className="h-4 w-4" /> : <RotateCcw className="h-4 w-4" />} {m.ativo ? 'Desativar' : 'Reativar'}
+                    </button>
                   </div>
-                  <div className="min-w-0">
-                    <p className="truncate font-mono text-sm font-semibold text-sicoob-escuro">{m.telefone || '—'}</p>
-                    <p className="text-[11px] text-nevoa-500">{m.ativo ? 'telefone' : 'inativo'}</p>
-                  </div>
-                </div>
-              </div>
+                )}
+              </li>
             );
           })}
-        </div>
+        </ul>
+      )}
+
+      {motoristas.some((m) => !m.ativo) && (
+        <label className="flex min-h-11 w-fit items-center gap-2.5 text-sm text-nevoa-700">
+          <input type="checkbox" className="h-5 w-5 accent-sicoob-acao" checked={mostrarInativos} onChange={(e) => setMostrarInativos(e.target.checked)} /> Mostrar inativos
+        </label>
       )}
 
       <MinhaConta />
@@ -158,7 +142,7 @@ function MinhaConta() {
         <h2 className="font-semibold text-sicoob-escuro">Sua conta</h2>
         <p className="truncate text-sm text-nevoa-600">{conta.email}</p>
       </div>
-      <div className="flex flex-wrap gap-2 pr-16 sm:pr-0">
+      <div className="flex flex-wrap gap-2">
         <button className="btn-secundario" onClick={verNovidades}><Sparkles className="h-4 w-4" /> Rever novidades</button>
         <button className="btn-secundario text-red-700" onClick={sair}><LogOut className="h-4 w-4" /> Sair da conta</button>
       </div>

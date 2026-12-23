@@ -67,7 +67,7 @@ export default function Login({ entrar, onEntrou }: Props) {
 
               <div className="mt-4 flex items-baseline justify-between">
                 <label className="rotulo" htmlFor="senha">Senha</label>
-                <button type="button" className="text-[13px] font-semibold text-[#00766b] hover:underline" onClick={() => setEsqueci(true)}>
+                <button type="button" className="-my-3 min-h-11 text-sm font-semibold text-sicoob-acao hover:underline" onClick={() => setEsqueci(true)}>
                   Esqueci minha senha
                 </button>
               </div>
@@ -83,7 +83,7 @@ export default function Login({ entrar, onEntrou }: Props) {
                 />
                 <button
                   type="button"
-                  className="absolute inset-y-0 right-1 my-auto h-10 rounded-lg px-2.5 text-nevoa-500 hover:text-nevoa-900"
+                  className="absolute inset-y-0 right-1 my-auto flex h-11 w-11 items-center justify-center rounded-lg text-nevoa-500 hover:text-nevoa-900"
                   onClick={() => setVerSenha((v) => !v)}
                   aria-label={verSenha ? 'Esconder senha' : 'Mostrar senha'}
                 >
