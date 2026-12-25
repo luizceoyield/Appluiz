@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<base href="/natal/">
+<meta name="description" content="Tem um presente de Natal esperando por você. Abra com som.">
+<link rel="canonical" href="https://avarisbr.com.br/natal">
+<meta property="og:type" content="website"><meta property="og:locale" content="pt_BR"><meta property="og:url" content="https://avarisbr.com.br/natal">
+<meta property="og:title" content="Tem um presente de Natal pra você"><meta property="og:description" content="Leva 2 minutinhos. Abra com som.">
+<meta property="og:image" content="https://avarisbr.com.br/natal/capa.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
+<title>Feliz Natal da AVARIS</title>
+<meta name="claude:search" content="Cartão de Natal animado em pixel art, em tela cheia. A logo 3D dourada da AVARIS gira, vira pixels, vira o brasão de um livro que se abre com uma carta de agradecimento e o presépio, e depois explode e forma as lâmpadas do letreiro Feliz Natal sobre uma cidade à beira do rio, com árvore, capivara e o Papai Noel num trenó puxado por araras. Cada personagem responde ao toque, com sete surpresas para achar, e tocar no céu solta fogos; um presente na capa abre o cartão e toca Noite Feliz durante a carta e Jingle Bells em 8 bits na festa; os fogos escrevem o nome de quem recebe, quando o link traz um nome, e dá para fazer um link para outra pessoa; há botões de música e de rever.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#051411">
+<link rel="preload" href="pixel.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Pixel;src:url(pixel.woff2) format("woff2");font-weight:500}
+:root{color-scheme:dark;--creme:#f5f4ef;--ouro:#ffae1f}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:#051411;color:var(--creme);font:500 18px/1.35 Pixel,"Courier New",monospace}
+#cena,#logo{position:fixed;left:0;top:0;image-rendering:pixelated}
+#cena{touch-action:manipulation;cursor:pointer}
+#logo{width:100%;height:100%;pointer-events:none}
+h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#frase,#marca{position:fixed;left:50%;translate:-50% 0;text-align:center;opacity:0;transition:opacity .9s;pointer-events:none}
+#frase{width:min(90vw,50rem);text-wrap:balance;font-size:clamp(18px,1rem + .6vw,26px);text-shadow:0 2px 0 #051411,2px 0 0 #051411,-2px 0 0 #051411,0 -2px 0 #051411}
+#marca{bottom:max(14px,env(safe-area-inset-bottom));width:132px;height:auto}
+.fim #frase,.fim #marca{opacity:1}
+#dica{position:fixed;left:16px;bottom:16px;display:flex;align-items:center;gap:10px;padding:8px 14px 8px 10px;font-size:18px;line-height:1.2;background:#0d2f2a;box-shadow:0 -3px 0 #14433c,0 3px 0 #030c0a,3px 0 0 #0d2f2a,-3px 0 0 #0d2f2a;opacity:0;transition:opacity .4s;pointer-events:none}
+#dica svg{width:26px;height:26px;fill:var(--ouro);shape-rendering:crispEdges;animation:toca 1s steps(2) infinite}
+@keyframes toca{to{transform:translateY(-6px)}}
+.fim #dica{opacity:1}.fim.dar #dica{opacity:0}
+#dica.ganhou{animation:ganhou .5s}.luz{display:inline-flex;gap:5px;margin-left:8px;vertical-align:1px}.luz i{width:9px;height:9px;background:#31574f}.luz i.on{background:var(--ouro);box-shadow:0 0 6px #ffae1f}
+.so{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@keyframes ganhou{40%{transform:scale(1.14);background:#b36a00}}
+#frase.troca{opacity:0!important;transition-duration:.22s}
+#fala{position:fixed;translate:-50% -100%;padding:5px 11px 6px;background:var(--creme);color:#10211d;font-size:18px;line-height:1.15;white-space:nowrap;box-shadow:0 -3px 0 var(--creme),0 3px 0 #b9b39f,3px 0 0 var(--creme),-3px 0 0 var(--creme);opacity:0;transform:translateY(6px);transition:opacity .15s,transform .15s;pointer-events:none}
+#fala.on{opacity:1;transform:none}#fala.grande{font-size:clamp(22px,6vw,34px);background:var(--ouro);box-shadow:0 -3px 0 #ffd98a,0 3px 0 #b36a00,3px 0 0 var(--ouro),-3px 0 0 var(--ouro)}
+#dar{position:fixed;left:16px;bottom:16px;width:auto;padding:0 18px;font:inherit;font-size:18px;background:var(--ouro);color:#10211d;box-shadow:0 -3px 0 #ffd98a,0 3px 0 #b36a00,3px 0 0 #ffae1f,-3px 0 0 #ffae1f;opacity:0;visibility:hidden;transition:opacity .5s,visibility .5s}
+.fim.dar #dar{opacity:1;visibility:visible}
+#abrir{position:fixed;inset:0;width:100%;height:100%;padding:0;background:none;box-shadow:none;color:var(--creme);font:inherit;font-size:clamp(22px,1.2rem + .8vw,32px)}
+#abrir b{display:block;font-weight:500;padding:0 16px;text-wrap:balance}
+#abrir span{position:absolute;left:0;right:0;top:calc(50% + 84px)}
+#abrir small{display:block;font-size:16px;color:var(--ouro);margin-top:4px}
+#abrir:focus-visible{outline-offset:-8px}
+.aberto #abrir,body:not(.aberto) nav{display:none}
+#livro{position:fixed;inset:0;display:grid;place-items:center;overflow:hidden;perspective:1700px;font-size:var(--f)}
+#livro[hidden]{display:none}
+#corpo{position:relative;width:var(--bw);height:var(--bh);transform-style:preserve-3d;opacity:0;scale:.86;transition:translate 1s cubic-bezier(.5,0,.2,1),opacity .45s,scale .6s cubic-bezier(.16,1,.3,1)}
+.chega #corpo{opacity:1;scale:1}
+.largo.virada1 #corpo{translate:50% 0}
+#corpo>div{position:absolute;inset:0;transform-origin:0 50%;transform-style:preserve-3d;transition:transform 1s cubic-bezier(.45,.05,.25,1)}
+#fundo{background:#e9dcbc;box-shadow:5px 0 0 -1px #d5c59d,5px 5px 0 -1px #d5c59d,9px 0 0 -2px #f1e6cb,9px 9px 0 -2px #f1e6cb,13px 13px 0 -2px #0a2521,0 24px 60px #000b}
+#folha{transform:rotateY(0deg) translateZ(1px)}#capa{transform:rotateY(0deg) translateZ(2px)}
+.virada2 #folha{transform:rotateY(-180deg) translateZ(1px)}.virada1 #capa{transform:rotateY(-180deg) translateZ(2px)}
+.lado{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden}
+.verso{transform:rotateY(180deg)}
+#capa>.lado:first-child{background:#0d2f2a;opacity:0;transition:opacity .25s}.pronta #capa>.lado:first-child{opacity:1}
+#capa:before{content:"";position:absolute;inset:0;background:#0d2f2a;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.pagina{padding:5% 8%;background:#f4ead2;color:#2c2118;display:flex;flex-direction:column;justify-content:center;text-align:center;line-height:1.36;box-shadow:inset 22px 0 22px -20px #7a5a2c88,inset 0 0 0 5px #f4ead2,inset 0 0 0 7px #d9c08a}
+.verso.pagina{box-shadow:inset -22px 0 22px -20px #7a5a2c88,inset 0 0 0 5px #f4ead2,inset 0 0 0 7px #d9c08a}
+.pagina p{margin:0 0 .75em;text-wrap:pretty}.pagina .nome{font-size:1.36em;line-height:1.15;color:#a3341f;margin-bottom:.6em}
+.pagina .fecho{font-size:1.2em;line-height:1.25;color:#a3341f;margin-bottom:.15em}.pagina .ass{margin-bottom:.8em}
+.pagina canvas{display:block;width:100%;height:auto;aspect-ratio:96/56;image-rendering:pixelated}
+.pagina .presepio{aspect-ratio:76/50;border:4px solid #b98a35}.p2 .presepio{width:86%;margin:0 auto .7em;flex:none}.largo .so-retrato{display:none}
+.pagina .anim{opacity:0;transform:translateY(8px);transition:opacity .5s,transform .5s;transition-delay:calc(var(--i)*.22s)}
+.ler1 .p1 .anim,.ler2 .p2 .anim{opacity:1;transform:none}
+.pagina button{align-self:center;width:auto;height:auto;min-height:46px;padding:.45em 1.1em;font:inherit;background:#0d2f2a;color:#ffd98a;visibility:hidden}
+.ler1 .p1 button,.ler2 .p2 button{visibility:visible}.pagina button:focus-visible{outline-color:#a3341f}
+.lendo nav{top:8px;right:8px;bottom:auto;z-index:2}.lendo #rever{display:none}
+nav{position:fixed;right:12px;bottom:12px;display:flex;gap:8px;opacity:0;transition:opacity .4s}
+.pronto nav{opacity:1}
+button{width:44px;height:44px;border:0;padding:10px;background:#0d2f2a;color:var(--ouro);box-shadow:0 -3px 0 #14433c,0 3px 0 #030c0a,3px 0 0 #0d2f2a,-3px 0 0 #0d2f2a;cursor:pointer}
+button:focus-visible{outline:2px solid var(--ouro);outline-offset:5px}
+button svg{display:block;width:24px;height:24px;fill:currentColor;shape-rendering:crispEdges}
+#som[aria-pressed=false] .on,#som[aria-pressed=true] .off{display:none}
+@media(max-width:700px){#marca{left:16px;translate:none;width:112px;bottom:18px}#dica{left:50%;translate:-50% 0;bottom:auto;top:12px;white-space:nowrap;font-size:16px;padding:3px 12px 3px 8px}#dica svg{width:22px;height:22px}#dar{left:50%;translate:-50% 0;bottom:68px;height:40px;white-space:nowrap;font-size:17px}}
+@media(max-height:500px){#marca{left:16px;translate:none;width:104px}#frase{font-size:16px}#dica{left:136px;translate:none;top:auto;bottom:12px;font-size:14px;padding:5px 10px}#dica svg{width:18px;height:18px}#dar{left:140px;translate:none;bottom:10px;font-size:15px;height:44px}}
+@media(prefers-reduced-motion:reduce){#dica{display:none!important}*{animation:none!important;transition:none!important}}
+</style>
+<script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
+</head>
+<body>
+<h1>Feliz Natal</h1>
+<canvas id="cena" role="img" aria-label="Noite de Natal em pixel art: cidade iluminada à beira do rio, árvore de Natal, capivara de gorro e Papai Noel num trenó puxado por araras"></canvas>
+<canvas id="logo" aria-hidden="true"></canvas>
+<p id="frase">Entra. A casa é sua.</p>
+<p id="dica"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 0h2v5h1V4h1v1h1V4h1v1h1v5h-1v2H4v-1H3v-1H2V9H1V7h2v1h1z"/></svg><span id="dica-txt" aria-live="polite">Toque nos personagens!</span></p>
+<div id="livro" hidden role="dialog" aria-label="Carta de Natal da AVARIS"><div id="corpo">
+<div id="fundo"><section class="lado pagina p2">
+<canvas class="presepio so-retrato" width="76" height="50" role="img" aria-label="Presépio: Maria, José e o menino Jesus na manjedoura, sob a estrela"></canvas>
+<p class="anim" style="--i:0">Naquela noite não havia lugar na hospedaria. Mesmo assim, Ele veio: numa manjedoura, pertinho da gente, nasceu Jesus.</p>
+<p class="anim" style="--i:2">Que esse amor encontre lugar na sua casa hoje. E fique o ano inteiro.</p>
+<p class="anim fecho" style="--i:4">Feliz Natal, de coração!</p><p class="anim ass" id="carta-de" style="--i:4">AVARIS</p>
+<button class="anim" id="festa" style="--i:5">Começar a festa</button></section></div>
+<div id="folha"><section class="lado pagina p1">
+<p class="anim nome" id="carta-nome" style="--i:0">Oi! Que bom que você abriu.</p>
+<p class="anim" style="--i:1">Obrigado por caminhar com a gente neste ano. Pela confiança, pelas conversas e por cada porta que você abriu.</p>
+<p class="anim" style="--i:3">Tem gente que vira cliente, parceiro, colega. E tem gente que vira parte da nossa história. Você é assim.</p>
+<p class="anim" style="--i:5">Antes da festa, queremos lembrar com você por que ela existe.</p>
+<button class="anim" id="virar" style="--i:6">Virar a página</button></section>
+<div class="lado verso pagina" aria-hidden="true"><canvas class="presepio" width="76" height="50"></canvas></div></div>
+<div id="capa"><div class="lado" aria-hidden="true"><canvas id="brasao" style="image-rendering:pixelated"></canvas></div><div class="lado verso pagina" aria-hidden="true"><canvas id="vela" width="96" height="56"></canvas></div></div>
+</div></div>
+<div id="fala" role="status"></div>
+<button id="dar">Dar este presente a alguém</button>
+<img id="marca" src="avaris.png" alt="AVARIS" width="1400" height="358">
+<button id="abrir"><span><b id="para">Este presente é seu</b><small>Toque para abrir, com som fica melhor</small></span></button>
+<nav aria-label="Controles">
+  <button id="som" aria-pressed="false" aria-label="Tocar música"><svg viewBox="0 0 12 12"><path d="M1 4h2V3h1V2h1V1h1v10H5v-1H4V9H3V8H1z"/><path class="on" d="M8 4h1v4H8zM10 2h1v8h-1z"/><path class="off" d="M8 4h1v1H8zM11 4h-1v1h1zM9 5h1v2H9zM8 7h1v1H8zM10 7h1v1h-1z"/></svg></button>
+  <button id="rever" aria-label="Ver de novo"><svg viewBox="0 0 12 12"><path d="M3 1h5v1H3zM2 2h1v1H2zM1 3h1v5H1zM2 8h1v1H2zM3 9h5v1H3zM8 8h1v1H8zM9 6h1v2H9zM8 0h1v5H8zM7 4h1v1H7zM6 4h1v1H6zM9 1h1v3H9zM10 2h1v1h-1z"/></svg></button>
+</nav>
+<script src="presente.js"></script>
+<script type="module" src="natal.js"></script>
+</body>
+</html>
