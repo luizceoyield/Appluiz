@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
 import { Modal } from './Modal';
 
-interface Pedido { titulo: string; mensagem: string; confirmar: string; perigo?: boolean }
+interface Pedido { titulo: string; mensagem: string; confirmar: string; voltar?: string; perigo?: boolean }
 type Pedir = (p: Pedido) => Promise<boolean>;
 
 const Ctx = createContext<Pedir>(async () => false);
@@ -30,7 +30,7 @@ export function ConfirmarProvider({ children }: { children: ReactNode }) {
       <Modal aberto={pedido !== null} titulo={pedido?.titulo ?? ''} onFechar={() => responder(false)} largura="max-w-md" compacta>
         <p className="whitespace-pre-line text-sm text-nevoa-700">{pedido?.mensagem}</p>
         <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <button className="btn-secundario" onClick={() => responder(false)}>Voltar</button>
+          <button className="btn-secundario" onClick={() => responder(false)}>{pedido?.voltar ?? 'Voltar'}</button>
           <button className={pedido?.perigo ? 'btn-perigo' : 'btn-primario'} onClick={() => responder(true)} autoFocus>
             {pedido?.confirmar}
           </button>

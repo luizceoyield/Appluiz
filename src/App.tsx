@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { HashRouter, MemoryRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ConfirmarProvider } from './components/Confirmar';
 import { Layout } from './components/Layout';
+import { NovidadesProvider } from './components/Novidades';
 import { Splash } from './components/Splash';
 import { ReservaAcoesProvider } from './components/ReservaAcoes';
 import { iniciarBackend, type Inicio } from './lib/backend';
@@ -10,27 +11,29 @@ import { DataProvider, useData } from './lib/DataContext';
 import { ToastProvider } from './lib/toast';
 import Calendario from './pages/Calendario';
 import Configuracao from './pages/Configuracao';
+import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Motoristas from './pages/Motoristas';
 import Reservas from './pages/Reservas';
 import Veiculos from './pages/Veiculos';
 
 // Dentro do claude.ai a página roda num frame: a navegação fica em memória.
-// Fora dele (GitHub Pages), as telas ficam no endereço após o # (funciona em qualquer hospedagem estática).
+// Fora dele (Vercel, GitHub Pages), as telas ficam no endereço após o # (funciona em qualquer hospedagem estática).
 const Router = import.meta.env.VITE_BACKEND === 'claude' ? MemoryRouter : HashRouter;
 
 export default function App() {
   const [inicio, setInicio] = useState<Inicio | null>(null);
   const [dadosProntos, setDadosProntos] = useState(false);
   useEffect(() => {
-    iniciarBackend().then(setInicio);
+    iniciarBackend().then(setInicio, () => setInicio({ ok: false, motivo: 'sem-acesso' }));
   }, []);
 
   const pronto = inicio !== null && (!inicio.ok || dadosProntos);
 
   return (
     <>
-      {inicio && !inicio.ok && <Configuracao motivo={inicio.motivo} />}
+      {inicio && !inicio.ok && inicio.motivo === 'login' && <Login entrar={inicio.entrar} onEntrou={setInicio} />}
+      {inicio && !inicio.ok && inicio.motivo !== 'login' && <Configuracao motivo={inicio.motivo} />}
       {inicio?.ok && (
         <ToastProvider>
           <ConfirmarProvider>
@@ -38,6 +41,7 @@ export default function App() {
               <DataProvider backend={inicio.backend} somenteLeitura={inicio.somenteLeitura}>
                 <AvisarQuandoCarregar onPronto={() => setDadosProntos(true)} />
                 <Router>
+                  <NovidadesProvider>
                   <ReservaAcoesProvider>
                     <Routes>
                       <Route element={<Layout />}>
@@ -50,6 +54,7 @@ export default function App() {
                       </Route>
                     </Routes>
                   </ReservaAcoesProvider>
+                  </NovidadesProvider>
                 </Router>
               </DataProvider>
             </AgoraProvider>

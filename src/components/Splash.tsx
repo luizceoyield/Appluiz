@@ -1,34 +1,29 @@
 import { useEffect, useState } from 'react';
 import logo from '../assets/logo-sicoob-centro.png';
 
-/**
- * Tela de abertura: a logo se revela da esquerda para a direita e uma
- * "estrada" com as três cores da marca carrega embaixo. Fica no mínimo
- * ~1,6 s e some com um fade quando os dados chegam.
- */
+/** Tela de abertura: some assim que os dados chegam, sem tempo mínimo de espera. */
 export function Splash({ pronto }: { pronto: boolean }) {
-  const [tempoMinimo, setTempoMinimo] = useState(false);
-  const [saindo, setSaindo] = useState(false);
+  const [demorando, setDemorando] = useState(false);
   const [fim, setFim] = useState(false);
+  const saindo = pronto;
 
   useEffect(() => {
-    const t = setTimeout(() => setTempoMinimo(true), 1600);
+    const t = setTimeout(() => setDemorando(true), 2500);
     return () => clearTimeout(t);
   }, []);
 
   useEffect(() => {
-    if (!pronto || !tempoMinimo) return;
-    setSaindo(true);
-    const t = setTimeout(() => setFim(true), 500);
+    if (!pronto) return;
+    const t = setTimeout(() => setFim(true), 250);
     return () => clearTimeout(t);
-  }, [pronto, tempoMinimo]);
+  }, [pronto]);
 
   if (fim) return null;
   return (
     <div
       role="status"
-      aria-label="Carregando a gestão de frota"
-      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center bg-white px-6 transition-opacity duration-500 ${
+      aria-label="Carregando as reservas"
+      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center bg-white px-6 transition-opacity duration-200 ${
         saindo ? 'pointer-events-none opacity-0' : 'opacity-100'
       }`}
     >
@@ -46,21 +41,21 @@ export function Splash({ pronto }: { pronto: boolean }) {
         <rect width="100%" height="100%" fill="url(#tri)" />
       </svg>
 
-      <div className={`relative flex flex-col items-center transition-transform duration-500 ${saindo ? 'scale-[1.04]' : ''}`}>
+      <div className={`relative flex flex-col items-center transition-transform duration-200 ${saindo ? 'scale-[1.04]' : ''}`}>
         <img src={logo} alt="Sicoob Centro" className="w-[min(300px,70vw)] animate-revelar" />
-        <p className="eyebrow mt-6 animate-subir [animation-delay:.6s]">Gestão de Frota</p>
+        <p className="mt-5 text-sm font-medium text-nevoa-600">Reserva de veículos</p>
 
-        <div className="mt-8 w-[min(260px,64vw)] animate-subir [animation-delay:.75s]">
+        <div className="mt-8 w-[min(260px,64vw)] ">
           <div className="relative h-2 overflow-hidden rounded-full bg-nevoa-100">
             <div className="absolute inset-y-0 left-0 flex w-full origin-left animate-carregar">
               <span className="h-full flex-1 bg-sicoob-verde" />
               <span className="h-full flex-1 bg-sicoob-turquesa" />
               <span className="h-full flex-1 bg-sicoob-lima" />
             </div>
-            <div className="faixa-estrada absolute inset-0 animate-estrada opacity-60" />
+            <div className="faixa-estrada absolute inset-0 opacity-60" />
           </div>
-          <p className="mt-3 text-center text-xs text-nevoa-500">
-            {tempoMinimo && !pronto ? 'Sincronizando reservas…' : 'Preparando a frota…'}
+          <p className="mt-3 text-center text-sm text-nevoa-600">
+            {demorando ? 'Sincronizando reservas…' : 'Abrindo as reservas…'}
           </p>
         </div>
       </div>

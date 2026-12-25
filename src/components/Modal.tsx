@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
@@ -12,60 +12,101 @@ interface Props {
   compacta?: boolean;
 }
 
-/** Quantas janelas estão abertas (uma confirmação pode abrir por cima de outra). */
-let abertas = 0;
+/** Janelas abertas, da mais antiga para a mais nova: só a de cima responde ao teclado. */
+const pilha: symbol[] = [];
+const FOCAVEIS = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled])';
 
 export function Modal({ aberto, titulo, onFechar, children, largura = 'max-w-lg', compacta = false }: Props) {
-  useEffect(() => {
-    if (!aberto) return;
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onFechar();
-    window.addEventListener('keydown', esc);
-    return () => window.removeEventListener('keydown', esc);
-  }, [aberto, onFechar]);
+  const painel = useRef<HTMLDivElement>(null);
+  const fechar = useRef(onFechar);
+  fechar.current = onFechar;
+  const arraste = useRef<number | null>(null);
 
-  // Trava a rolagem da página de fundo enquanto a janela está aberta.
   useEffect(() => {
     if (!aberto) return;
-    abertas++;
+    const id = Symbol();
+    pilha.push(id);
     document.body.style.overflow = 'hidden';
+    const antes = document.activeElement as HTMLElement | null;
+    if (!painel.current?.contains(antes)) painel.current?.focus();
+
+    const tecla = (e: KeyboardEvent) => {
+      if (pilha[pilha.length - 1] !== id) return;
+      if (e.key === 'Escape') return fechar.current();
+      if (e.key !== 'Tab' || !painel.current) return;
+      const itens = [...painel.current.querySelectorAll<HTMLElement>(FOCAVEIS)];
+      const [primeiro, ultimo] = [itens[0], itens[itens.length - 1]];
+      const fora = !painel.current.contains(document.activeElement) || document.activeElement === painel.current;
+      if (e.shiftKey && (fora || document.activeElement === primeiro)) {
+        e.preventDefault();
+        ultimo?.focus();
+      } else if (!e.shiftKey && (fora || document.activeElement === ultimo)) {
+        e.preventDefault();
+        primeiro?.focus();
+      }
+    };
+    window.addEventListener('keydown', tecla);
     return () => {
-      abertas--;
-      if (abertas === 0) document.body.style.overflow = '';
+      window.removeEventListener('keydown', tecla);
+      pilha.splice(pilha.indexOf(id), 1);
+      if (!pilha.length) document.body.style.overflow = '';
+      if (antes?.isConnected) antes.focus({ preventScroll: true });
     };
   }, [aberto]);
 
   if (!aberto) return null;
 
-  // Renderiza direto no <body>: assim a janela fica sempre acima do menu,
-  // do botão flutuante e de qualquer animação da página.
+  // No celular, a janela pode ser fechada arrastando o topo para baixo.
+  const mover = (y: number) => {
+    if (painel.current) painel.current.style.transform = y > 0 ? `translateY(${y}px)` : '';
+  };
+  const soltar = (e: PointerEvent) => {
+    if (arraste.current === null) return;
+    const desceu = e.clientY - arraste.current;
+    arraste.current = null;
+    if (painel.current) painel.current.style.transition = 'transform .2s ease-out';
+    mover(0);
+    if (desceu > 110) fechar.current();
+  };
+
+  // Renderiza direto no <body>: assim a janela fica sempre acima do menu e do botão flutuante.
   return createPortal(
     <div
-      className={`fixed inset-0 z-[70] flex animate-aparecer justify-center bg-sicoob-noite/50 sm:items-center sm:p-4 ${compacta ? 'items-center p-4' : 'items-stretch'}`}
+      className={`fixed inset-0 z-[70] flex animate-aparecer justify-center bg-sicoob-noite/50 sm:items-center sm:p-4 ${compacta ? 'items-center p-4' : 'items-end'}`}
       onMouseDown={onFechar}
     >
       <div
+        ref={painel}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={titulo}
-        className={`flex w-full flex-col overflow-hidden bg-white sm:h-auto sm:max-h-[88dvh] sm:rounded-3xl sm:shadow-elevado ${compacta ? 'max-h-[88dvh] rounded-3xl shadow-elevado' : 'h-[100dvh]'} ${largura}`}
+        className={`flex max-h-[94dvh] w-full flex-col overflow-hidden bg-white shadow-elevado outline-none !ring-0 sm:max-h-[90dvh] sm:animate-surgir sm:rounded-3xl ${
+          compacta ? 'animate-surgir rounded-3xl' : 'animate-gaveta rounded-t-3xl'
+        } ${largura}`}
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div
-          className="flex shrink-0 items-center justify-between border-b border-nevoa-100 px-5 pb-3.5 pt-4 sm:px-6"
-          style={{ paddingTop: compacta ? undefined : 'max(14px, calc(env(safe-area-inset-top, 0px) + 10px))' }}
+          className={`relative flex shrink-0 items-center justify-between gap-3 px-5 pb-2 pt-4 sm:px-6 ${compacta ? '' : 'touch-none sm:touch-auto'}`}
+          onPointerDown={(e) => {
+            if (compacta || e.pointerType !== 'touch' || (e.target as HTMLElement).closest('button')) return;
+            arraste.current = e.clientY;
+            e.currentTarget.setPointerCapture(e.pointerId);
+            if (painel.current) painel.current.style.transition = 'none';
+          }}
+          onPointerMove={(e) => arraste.current !== null && mover(e.clientY - arraste.current)}
+          onPointerUp={soltar}
+          onPointerCancel={soltar}
         >
-          <h2 className="font-display text-lg font-semibold text-sicoob-escuro">{titulo}</h2>
-          <button
-            onClick={onFechar}
-            className="-mr-1.5 rounded-full p-2 text-nevoa-500 transition-colors hover:bg-nevoa-100 hover:text-nevoa-900"
-            aria-label="Fechar"
-          >
+          {!compacta && <span className="absolute left-1/2 top-2 h-1 w-10 -translate-x-1/2 rounded-full bg-nevoa-300 sm:hidden" />}
+          <h2 className="font-display text-xl font-semibold text-sicoob-escuro">{titulo}</h2>
+          <button onClick={onFechar} className="btn-icone -mr-2.5" aria-label="Fechar">
             <X className="h-5 w-5" />
           </button>
         </div>
         <div
-          className="flex-1 overflow-y-auto overscroll-contain p-5 sm:p-6"
-          style={{ paddingBottom: 'max(20px, calc(env(safe-area-inset-bottom, 0px) + 16px))' }}
+          className="flex-1 overflow-y-auto overscroll-contain px-5 pt-3 sm:px-6"
+          style={{ '--pe': 'max(20px, calc(env(safe-area-inset-bottom, 0px) + 16px))', paddingBottom: 'var(--pe)' } as CSSProperties}
         >
           {children}
         </div>

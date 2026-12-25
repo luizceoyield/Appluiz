@@ -1,7 +1,7 @@
 /**
  * Identidade: paleta institucional Sicoob Centro (extraída da logo).
  * Tipografia: Sora (títulos, geométrica como os triângulos da marca),
- * IBM Plex Sans (texto) e IBM Plex Mono (placas, KM e horários).
+ * IBM Plex Sans (texto) e IBM Plex Mono (só nas placas).
  */
 /** @type {import('tailwindcss').Config} */
 export default {
@@ -17,6 +17,9 @@ export default {
           'turquesa-claro': '#e0f5f3',
           verde: '#7DB61C',
           lima: '#C9D200',
+          acao: '#007A6E', // ação principal: turquesa da marca escurecido para o texto branco ficar legível
+          'acao-2': '#00665c',
+          livre: '#466f0b', // texto "livre"
         },
         nevoa: {
           50: '#f4f7f7', // fundo da página (cinza com leve viés petróleo)
@@ -48,18 +51,30 @@ export default {
         'estrada': { from: { backgroundPosition: '0 0' }, to: { backgroundPosition: '48px 0' } },
         'pulsar': { '0%,100%': { opacity: '1' }, '50%': { opacity: '.35' } },
         'gaveta': { from: { transform: 'translateY(100%)' } },
+        'chegar': { from: { transform: 'translateX(-130%)' }, '75%': { transform: 'translateX(3%)' }, to: { transform: 'none' } },
+        'girar': { from: { transform: 'rotate(0)' }, to: { transform: 'rotate(720deg)' } },
+        'frear': { from: { backgroundPosition: '0 0' }, to: { backgroundPosition: '-192px 0' } },
+        'avancar': { from: { transform: 'translateX(36px)', opacity: '0' } },
+        'recuar': { from: { transform: 'translateX(-36px)', opacity: '0' } },
+        'encher': { from: { width: '0' } },
         'aparecer': { from: { opacity: '0' } },
         'carregar': { from: { transform: 'scaleX(0)' }, to: { transform: 'scaleX(1)' } },
       },
       animation: {
         subir: 'subir .35s ease-out backwards',
         surgir: 'surgir .2s ease-out backwards',
-        revelar: 'revelar .9s cubic-bezier(.65,0,.35,1) backwards',
+        revelar: 'revelar .5s cubic-bezier(.65,0,.35,1) backwards',
         estrada: 'estrada .6s linear infinite',
         pulsar: 'pulsar 1.6s ease-in-out infinite',
         gaveta: 'gaveta .28s cubic-bezier(.2,.7,.2,1) backwards',
+        chegar: 'chegar .8s cubic-bezier(.2,.8,.3,1) backwards',
+        girar: 'girar .8s cubic-bezier(.2,.8,.3,1)',
+        frear: 'frear .8s cubic-bezier(.2,.8,.3,1)',
+        avancar: 'avancar .22s cubic-bezier(.2,.8,.3,1)',
+        recuar: 'recuar .22s cubic-bezier(.2,.8,.3,1)',
+        encher: 'encher .6s cubic-bezier(.2,.8,.3,1)',
         aparecer: 'aparecer .25s ease-out backwards',
-        carregar: 'carregar 1.6s cubic-bezier(.65,0,.35,1) both',
+        carregar: 'carregar 1.2s cubic-bezier(.65,0,.35,1) both',
       },
     },
   },

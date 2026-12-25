@@ -11,13 +11,14 @@
     "build:claude": "tsc -b && vite build --mode claude && node scripts/montar-artifact.mjs"
   },
   "dependencies": {
+    "@formkit/auto-animate": "0.11.0",
     "@fullcalendar/core": "6.1.15",
     "@fullcalendar/daygrid": "6.1.15",
     "@fullcalendar/interaction": "6.1.15",
     "@fullcalendar/list": "6.1.15",
     "@fullcalendar/react": "6.1.15",
     "@fullcalendar/timegrid": "6.1.15",
-    "@supabase/supabase-js": "2.45.4",
+    "@supabase/supabase-js": "2.121.0",
     "lucide-react": "0.441.0",
     "react": "18.3.1",
     "react-dom": "18.3.1",

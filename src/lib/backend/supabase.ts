@@ -1,20 +1,66 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import type { Motorista, Reserva, Veiculo } from '../types';
-import { ConflitoReservaError, PlacaDuplicadaError, type Backend, type DadosReserva, type Ouvintes } from './types';
+import { ConflitoReservaError, PlacaDuplicadaError, type Backend, type Conta, type DadosReserva, type Ouvintes } from './types';
 
-/** Código do Postgres para violação da constraint EXCLUDE (sobreposição). */
-const PG_EXCLUSION_VIOLATION = '23P01';
-const PG_UNIQUE_VIOLATION = '23505';
+const PG_SOBREPOSICAO = '23P01'; // constraint EXCLUDE
+const PG_DUPLICADO = '23505';
+const HISTORICO_MAX = 40;
 
-export function criarBackendSupabase(url: string, anonKey: string): Backend {
-  const supabase = createClient(url, anonKey, { auth: { persistSession: false } });
+type Tabela = 'veiculos' | 'motoristas' | 'reservas';
+type Linha = Record<string, unknown>;
+
+const agora = () => new Date().toISOString();
+const codigo = (e: unknown) => (e && typeof e === 'object' && 'code' in e ? String((e as { code: unknown }).code) : '');
+
+export const criarCliente = (url: string, chave: string) => createClient(url, chave);
+
+function erroAmigavel(e: unknown): Error {
+  const c = codigo(e);
+  if (c === 'PGRST301' || c === 'PGRST303') return new Error('Sua sessão expirou. Recarregue a página e entre de novo.');
+  if (c === '42501') return new Error('Sua conta não tem permissão para isto. Recarregue a página e tente de novo.');
+  if (e instanceof Error) return e;
+  const msg = e && typeof e === 'object' && 'message' in e ? String((e as { message: unknown }).message) : '';
+  return new Error(msg || 'Erro inesperado. Nenhum dado foi alterado.');
+}
+
+/** Endereços de prévia da Vercel: o tutorial aparece, mas não conta como visto na conta. */
+const ehPrevia = () => /-avaris-team\.vercel\.app$/.test(location.hostname);
+
+function criarConta(sb: SupabaseClient, sessao: Session): Conta {
+  const { user } = sessao;
+  const chaveLocal = (v: string) => `frota-novidades:${v}:${user.id}`;
+  const armazem = () => (ehPrevia() ? sessionStorage : localStorage);
+  return {
+    email: user.email ?? '',
+    async sair() {
+      // Só neste aparelho: não derruba quem usa a mesma conta em outro lugar.
+      const { error } = await sb.auth.signOut({ scope: 'local' });
+      if (error) throw erroAmigavel(error);
+      location.reload();
+    },
+    viuNovidades: (v) => (!ehPrevia() && user.user_metadata?.novidades_vistas === v) || armazem().getItem(chaveLocal(v)) !== null,
+    async marcarNovidades(v) {
+      armazem().setItem(chaveLocal(v), agora());
+      // Na conta também, para não repetir em outro aparelho.
+      if (!ehPrevia()) await sb.auth.updateUser({ data: { novidades_vistas: v } });
+    },
+  };
+}
+
+/**
+ * Dados no Supabase. Motoristas são desativados, reservas são canceladas e cada linha
+ * guarda as versões anteriores em `historico`. A única ação que apaga registros é
+ * `excluirVeiculoEReservas`, por uma função do banco que confere a quantidade confirmada.
+ * As colunas de KM continuam no banco (e no backup), mas o app não mexe nelas.
+ */
+export function criarBackendSupabase(sb: SupabaseClient, sessao: Session): Backend {
   let ouvintes: Ouvintes | null = null;
 
-  async function buscarTudo<T>(tabela: string, ordem: string): Promise<T[]> {
+  async function buscarTudo<T>(tabela: Tabela): Promise<T[]> {
     const todos: T[] = [];
     for (let de = 0; ; de += 1000) {
-      const { data, error } = await supabase.from(tabela).select('*').order(ordem).range(de, de + 999);
-      if (error) throw error;
+      const { data, error } = await sb.from(tabela).select('*').order('id').range(de, de + 999);
+      if (error) throw erroAmigavel(error);
       todos.push(...((data ?? []) as T[]));
       if (!data || data.length < 1000) return todos;
     }
@@ -23,38 +69,67 @@ export function criarBackendSupabase(url: string, anonKey: string): Backend {
   async function recarregar() {
     try {
       const [veiculos, motoristas, reservas] = await Promise.all([
-        buscarTudo<Veiculo>('veiculos', 'placa'),
-        buscarTudo<Motorista>('motoristas', 'nome'),
-        buscarTudo<Reserva>('reservas', 'inicio'),
+        buscarTudo<Veiculo>('veiculos'),
+        buscarTudo<Motorista>('motoristas'),
+        buscarTudo<Reserva>('reservas'),
       ]);
+      veiculos.sort((a, b) => a.modelo.localeCompare(b.modelo) || a.placa.localeCompare(b.placa));
+      motoristas.sort((a, b) => a.nome.localeCompare(b.nome));
+      reservas.sort((a, b) => a.inicio.localeCompare(b.inicio));
       ouvintes?.dados({ veiculos, motoristas, reservas });
       ouvintes?.erro(null);
     } catch (e) {
-      ouvintes?.erro(e instanceof Error ? e.message : 'Não foi possível carregar os dados.');
+      ouvintes?.erro(erroAmigavel(e).message);
     }
   }
 
-  async function buscarConflitos(veiculoId: string, inicio: Date, fim: Date, ignorarId?: string) {
-    let q = supabase
+  async function buscarConflitos(d: DadosReserva, ignorarId?: string) {
+    let q = sb
       .from('reservas')
       .select('*')
-      .eq('veiculo_id', veiculoId)
+      .eq('veiculo_id', d.veiculo_id)
       .neq('status', 'cancelada')
-      .lt('inicio', fim.toISOString())
-      .gt('fim', inicio.toISOString())
+      .lt('inicio', d.fim.toISOString())
+      .gt('fim', d.inicio.toISOString())
       .order('inicio');
     if (ignorarId) q = q.neq('id', ignorarId);
     const { data, error } = await q;
-    if (error) throw error;
+    if (error) throw erroAmigavel(error);
     return (data ?? []) as Reserva[];
   }
 
-  async function atualizar(tabela: string, id: string, valores: Record<string, unknown>) {
-    const { error } = await supabase.from(tabela).update(valores).eq('id', id);
+  /** Atualiza só os campos informados e guarda a versão anterior no histórico. */
+  async function atualizar(tabela: Tabela, id: string, acao: string, campos: Linha) {
+    const { data: atual, error: erroLeitura } = await sb.from(tabela).select('*').eq('id', id).maybeSingle();
+    if (erroLeitura) throw erroLeitura;
+    if (!atual) throw new Error('Registro não encontrado. Recarregue a página e tente de novo.');
+    const { historico, ...antes } = atual as Linha;
+    const { data, error } = await sb
+      .from(tabela)
+      .update({
+        ...campos,
+        atualizado_em: agora(),
+        historico: [...(Array.isArray(historico) ? historico : []), { em: agora(), acao, antes }].slice(-HISTORICO_MAX),
+      })
+      .eq('id', id)
+      .select('id');
+    if (error) throw error;
+    if (!data?.length) throw new Error('A alteração não foi gravada. Recarregue a página e tente de novo.');
+  }
+
+  async function inserir(tabela: Tabela, campos: Linha) {
+    const { error } = await sb.from(tabela).insert({ ...campos, historico: [{ em: agora(), acao: 'criado' }] });
     if (error) throw error;
   }
 
+  const amigavel = <T,>(p: Promise<T>) =>
+    p.catch((e) => {
+      throw erroAmigavel(e);
+    });
+
   return {
+    conta: criarConta(sb, sessao),
+
     assinar(o) {
       ouvintes = o;
       recarregar();
@@ -63,15 +138,14 @@ export function criarBackendSupabase(url: string, anonKey: string): Backend {
         clearTimeout(timer);
         timer = setTimeout(recarregar, 250);
       };
-      const canal = supabase
-        .channel('frota-tempo-real')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'reservas' }, agendar)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'veiculos' }, agendar)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'motoristas' }, agendar)
-        .subscribe((status) => {
-          o.online(status === 'SUBSCRIBED');
-          if (status === 'SUBSCRIBED') agendar(); // sincroniza ao reconectar
-        });
+      const canal = sb.channel('frota');
+      for (const table of ['reservas', 'veiculos', 'motoristas']) {
+        canal.on('postgres_changes', { event: '*', schema: 'public', table }, agendar);
+      }
+      canal.subscribe((status) => {
+        o.online(status === 'SUBSCRIBED');
+        if (status === 'SUBSCRIBED') agendar(); // sincroniza ao reconectar
+      });
       // Rede de segurança: ressincroniza ao voltar para a aba e a cada minuto.
       const aoFocar = () => document.visibilityState === 'visible' && agendar();
       document.addEventListener('visibilitychange', aoFocar);
@@ -81,74 +155,70 @@ export function criarBackendSupabase(url: string, anonKey: string): Backend {
         clearTimeout(timer);
         clearInterval(intervalo);
         document.removeEventListener('visibilitychange', aoFocar);
-        supabase.removeChannel(canal);
+        sb.removeChannel(canal);
       };
     },
 
     recarregar,
 
-    /**
-     * Verifica conflito antes e, mesmo que duas pessoas salvem ao mesmo
-     * tempo, o banco recusa a segunda (constraint EXCLUDE).
-     */
-    async salvarReserva(dados: DadosReserva, id?: string) {
-      const conflitos = await buscarConflitos(dados.veiculo_id, dados.inicio, dados.fim, id);
+    /** Confere o conflito antes; se duas pessoas salvarem juntas, o banco recusa a segunda. */
+    async salvarReserva(dados, id) {
+      const conflitos = await buscarConflitos(dados, id);
       if (conflitos.length) throw new ConflitoReservaError(conflitos);
-
       const linha = { ...dados, inicio: dados.inicio.toISOString(), fim: dados.fim.toISOString() };
-      const { error } = id
-        ? await supabase.from('reservas').update(linha).eq('id', id)
-        : await supabase.from('reservas').insert(linha);
-
-      if (error) {
-        if (error.code === PG_EXCLUSION_VIOLATION) {
-          throw new ConflitoReservaError(await buscarConflitos(dados.veiculo_id, dados.inicio, dados.fim, id));
-        }
-        throw error;
+      try {
+        if (id) await atualizar('reservas', id, 'editado', linha);
+        else await inserir('reservas', { ...linha, status: 'agendada' });
+      } catch (e) {
+        if (codigo(e) === PG_SOBREPOSICAO) throw new ConflitoReservaError(await buscarConflitos(dados, id));
+        throw erroAmigavel(e);
       }
     },
 
-    // O banco calcula km_rodados e atualiza o hodômetro do veículo (trigger).
-    concluirReserva: (id, kmInicial, kmFinal) =>
-      atualizar('reservas', id, {
-        status: 'concluida',
-        km_inicial: kmInicial,
-        km_final: kmFinal,
-        concluida_em: new Date().toISOString(),
-      }),
+    async concluirReserva(id) {
+      try {
+        await atualizar('reservas', id, 'concluido', { status: 'concluida', concluida_em: agora() });
+      } catch (e) {
+        throw erroAmigavel(e);
+      }
+    },
 
-    cancelarReserva: (id) => atualizar('reservas', id, { status: 'cancelada', cancelada_em: new Date().toISOString() }),
+    cancelarReserva: (id) => amigavel(atualizar('reservas', id, 'cancelado', { status: 'cancelada', cancelada_em: agora() })),
 
     async salvarVeiculo(dados, id) {
-      const { error } = id
-        ? await supabase.from('veiculos').update(dados).eq('id', id)
-        : await supabase.from('veiculos').insert(dados);
-      if (error?.code === PG_UNIQUE_VIOLATION) throw new PlacaDuplicadaError();
-      if (error) throw error;
-    },
-
-    async salvarMotorista(dados, id) {
-      const { error } = id
-        ? await supabase.from('motoristas').update(dados).eq('id', id)
-        : await supabase.from('motoristas').insert(dados);
-      if (error) throw error;
-    },
-
-    definirAtivo: (tabela, id, ativo) => atualizar(tabela, id, { ativo }),
-
-    async exportarBackup() {
-      const resultado: Record<string, unknown[]> = {};
-      for (const t of ['veiculos', 'motoristas', 'reservas', 'auditoria']) {
-        resultado[t] = await buscarTudo(t, 'id');
+      try {
+        if (id) await atualizar('veiculos', id, 'editado', { ...dados });
+        else await inserir('veiculos', { ...dados, km_atual: 0, ativo: true }); // a coluna de KM é obrigatória no banco
+      } catch (e) {
+        if (codigo(e) === PG_DUPLICADO) throw new PlacaDuplicadaError();
+        throw erroAmigavel(e);
       }
-      const blob = new Blob([JSON.stringify({ gerado_em: new Date().toISOString(), ...resultado }, null, 2)], {
-        type: 'application/json',
-      });
+    },
+
+    excluirVeiculo: (id) => amigavel(atualizar('veiculos', id, 'excluido', { ativo: false, excluido_em: agora() })),
+
+    async excluirVeiculoEReservas(id, quantas) {
+      const { error } = await sb.rpc('excluir_veiculo_e_reservas', { p_veiculo: id, p_reservas: quantas });
+      if (error) throw erroAmigavel(error);
+    },
+
+    salvarMotorista: (dados, id) =>
+      amigavel(id ? atualizar('motoristas', id, 'editado', { ...dados }) : inserir('motoristas', { ...dados, ativo: true })),
+
+    definirAtivo: (tabela, id, ativo) => amigavel(atualizar(tabela, id, ativo ? 'reativado' : 'desativado', { ativo })),
+
+    /** Cópia completa das tabelas, inclusive histórico e os KM antigos. */
+    async exportarBackup() {
+      const corpo: Linha = { gerado_em: agora() };
+      for (const t of ['veiculos', 'motoristas', 'reservas'] as const) corpo[t] = await buscarTudo(t);
+      const url = URL.createObjectURL(new Blob([JSON.stringify(corpo, null, 2)], { type: 'application/json' }));
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `backup-frota-${new Date().toISOString().slice(0, 10)}.json`;
+      a.href = url;
+      a.download = `backup-frota-${agora().slice(0, 10)}.json`;
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(a.href);
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     },
   };
 }

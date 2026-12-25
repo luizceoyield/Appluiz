@@ -16,8 +16,9 @@ export interface Veiculo {
   marca: string | null;
   ano: number | null;
   cor: string;
-  km_atual: number;
   ativo: boolean;
+  /** Excluído com as reservas mantidas: some das listas, mas o histórico ainda mostra o nome. */
+  excluido_em?: string | null;
   criado_em: string;
 }
 
@@ -27,9 +28,6 @@ export interface Reserva {
   motorista_id: string;
   inicio: string;
   fim: string;
-  km_inicial: number | null; // informado só na conclusão
-  km_final: number | null;
-  km_rodados: number | null;
   destino: string | null;
   finalidade: string | null;
   status: StatusReserva;
